@@ -1,0 +1,158 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             (!('company' in data) || (data.company is string && data.company.size() <= 120)) &&
+             (!('defaultPlate' in data) || (data.defaultPlate is string && data.defaultPlate.size() <= 20)) &&
+             (!('accountMode' in data) || (data.accountMode is string && data.accountMode in ['', 'driver', 'company'])) &&
+             (!('language' in data) || (data.language is string && data.language in ['pt', 'en', 'es'])) &&
+             (!('telemetryEnabled' in data) || data.telemetryEnabled is bool) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEntityType(entityType) {
+      return entityType is string && entityType in [
+        'truck',
+        'trip',
+        'trip_freight',
+        'expense',
+        'income',
+        'custom_expense_category',
+        'custom_maintenance_category',
+        'saved_place',
+        'saved_fuel_type',
+        'saved_route',
+        'saved_client',
+        'saved_cargo_type',
+        'saved_reminder_type',
+        'maintenance_plan',
+        'maintenance_record',
+        'odometer_log',
+        'reminder',
+        'tire_position',
+        'wheel_position'
+      ];
+    }
+
+    function isValidSyncRecord(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidEntityType(data.entityType) &&
+             data.localId is int && data.localId >= 0 &&
+             data.payload is map && data.payload.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'email',
+                         'displayName',
+                         'company',
+                         'defaultPlate',
+                         'accountMode',
+                         'language',
+                         'telemetryEnabled',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'email',
+                         'displayName',
+                         'company',
+                         'defaultPlate',
+                         'accountMode',
+                         'language',
+                         'telemetryEnabled',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /records/{recordId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(recordId) &&
+                         incoming().keys().hasAll([
+                           'userId',
+                           'entityType',
+                           'localId',
+                           'payload',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId',
+                           'entityType',
+                           'localId',
+                           'payload',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         isValidSyncRecord(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(recordId) &&
+                         isValidSyncRecord(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().entityType == existing().entityType &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'payload',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+      }
+    }
+  }
+}

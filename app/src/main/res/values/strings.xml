@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Acerto de Viagem</string>
+    <string name="nav_dashboard">Painel</string>
+    <string name="nav_trips">Viagens</string>
+    <string name="nav_fleet">Frota</string>
+    <string name="nav_reports">Relatórios</string>
+    <string name="all_fleet">Toda a Frota</string>
+    <string name="local_storage_badge">Armazenamento local no dispositivo</string>
+    <string name="action_new_truck">Novo Caminhão</string>
+    <string name="action_new_trip">Novo Frete</string>
+    <string name="action_new_expense">Nova Despesa</string>
+    <string name="action_update_odometer">Odômetro</string>
+    <string name="action_new_maintenance">Serviço</string>
+    <string name="action_new_plan">Plano Preventivo</string>
+    <string name="action_share_report">Compartilhar Relatório</string>
+    <string name="action_complete_trip">Concluir Viagem</string>
+    <string name="cd_hero_truck">Caminhão rodoviário em rodovia brasileira ao amanhecer</string>
+    <string name="cd_empty_illustration">Ilustração de estrada aberta representando início das operações</string>
+    <string name="notif_channel_name">Lembretes Acerto de Viagem</string>
+    <string name="notif_channel_desc">Avisos diários de lembretes próximos ou vencidos</string>
+</resources>

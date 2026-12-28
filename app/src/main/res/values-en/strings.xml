@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Acerto de Viagem</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_trips">Trips</string>
+    <string name="nav_fleet">Fleet</string>
+    <string name="nav_reports">Reports</string>
+    <string name="all_fleet">All Fleet</string>
+    <string name="local_storage_badge">Saved on device</string>
+    <string name="action_new_truck">New Truck</string>
+    <string name="action_new_trip">New Freight</string>
+    <string name="action_new_expense">New Expense</string>
+    <string name="action_update_odometer">Odometer</string>
+    <string name="action_new_maintenance">Service</string>
+    <string name="action_new_plan">Preventive Plan</string>
+    <string name="action_share_report">Share Report</string>
+    <string name="action_complete_trip">Complete Trip</string>
+    <string name="cd_hero_truck">Highway truck on road at sunrise</string>
+    <string name="cd_empty_illustration">Open road illustration representing the start of operations</string>
+    <string name="notif_channel_name">Acerto de Viagem Reminders</string>
+    <string name="notif_channel_desc">Daily alerts for upcoming reminders and preventive plans.</string>
+</resources>

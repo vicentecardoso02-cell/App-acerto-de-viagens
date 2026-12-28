@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, account mode (driver or company), active plate, language, and sync preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this profile."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "company": {
+          "type": "string",
+          "description": "Optional carrier or company name."
+        },
+        "defaultPlate": {
+          "type": "string",
+          "description": "Currently selected vehicle license plate."
+        },
+        "accountMode": {
+          "type": "string",
+          "enum": ["", "driver", "company"],
+          "description": "Account type: driver (max 1 plate) or company (unlimited plates)."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["pt", "en", "es"],
+          "description": "Selected app language code."
+        },
+        "telemetryEnabled": {
+          "type": "boolean",
+          "description": "Whether fleet telemetry metrics are enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "SyncRecord": {
+      "title": "SyncRecord",
+      "description": "User-owned record mirroring a local Room entity using native Firestore maps.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this record."
+        },
+        "entityType": {
+          "type": "string",
+          "enum": [
+            "truck",
+            "trip",
+            "trip_freight",
+            "expense",
+            "income",
+            "custom_expense_category",
+            "custom_maintenance_category",
+            "saved_place",
+            "saved_fuel_type",
+            "saved_route",
+            "saved_client",
+            "saved_cargo_type",
+            "saved_reminder_type",
+            "maintenance_plan",
+            "maintenance_record",
+            "odometer_log",
+            "reminder",
+            "tire_position",
+            "wheel_position"
+          ],
+          "description": "Entity type identifier."
+        },
+        "localId": {
+          "type": "integer",
+          "description": "Local Room primary key ID."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Native Firestore map containing entity fields."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "entityType", "localId", "payload", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and app settings document."
+    },
+    "/users/{userId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/SyncRecord" },
+      "description": "Per-user synced fleet records subcollection."
+    }
+  }
+}

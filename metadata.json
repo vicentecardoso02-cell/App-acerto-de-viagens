@@ -1,0 +1,6 @@
+{
+  "name": "Acerto de Viagem",
+  "description": "Gestão de caminhões com fretes, despesas, manutenção por odômetro, gráficos de desempenho e relatórios financeiros mensais, semanais e por viagens completas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

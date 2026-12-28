@@ -1,0 +1,154 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidFleetSnapshot(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'accountMode', 'payloadJson', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'accountMode', 'appLogin', 'payloadJson', 'summaryText', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid == userId
+        && data.accountMode is string && data.accountMode in ['company', 'trucker', 'driver']
+        && (!('appLogin' in data) || (data.appLogin is string && data.appLogin.size() <= 80))
+        && (!('summaryText' in data) || (data.summaryText is string && data.summaryText.size() <= 240))
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 900000
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDriverVehicleLink(data, userId) {
+      return data.keys().hasAll(['ownerUid', 'shareId', 'plate', 'driverLogin', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'shareId', 'plate', 'driverLogin', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid == userId
+        && isValidId(data.shareId)
+        && data.plate is string && data.plate.size() >= 1 && data.plate.size() <= 20
+        && data.driverLogin is string && data.driverLogin.size() >= 1 && data.driverLogin.size() <= 80
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedVehicle(data) {
+      return data.keys().hasAll(['ownerUid', 'memberUids', 'plate', 'driverLogin', 'accessCodeHash', 'truckPayloadJson', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'memberUids', 'plate', 'model', 'axleCount', 'driverLogin', 'accessCodeHash', 'truckPayloadJson', 'companyName', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 10
+        && data.ownerUid in data.memberUids
+        && data.plate is string && data.plate.size() >= 1 && data.plate.size() <= 20
+        && (!('model' in data) || (data.model is string && data.model.size() <= 80))
+        && (!('axleCount' in data) || (data.axleCount is int && data.axleCount >= 1 && data.axleCount <= 12))
+        && data.driverLogin is string && data.driverLogin.size() >= 1 && data.driverLogin.size() <= 80
+        && data.accessCodeHash is string && data.accessCodeHash.size() == 64 && data.accessCodeHash.matches('^[a-fA-F0-9]{64}$')
+        && data.truckPayloadJson is string && data.truckPayloadJson.size() >= 2 && data.truckPayloadJson.size() <= 900000
+        && (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 100))
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // Deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Strictly owner-isolated user cloud backups and driver vehicle links
+    match /users/{userId}/fleetSnapshots/{snapshotId} {
+      allow get: if isOwner(userId) && isValidId(snapshotId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidId(snapshotId)
+        && isValidFleetSnapshot(incoming(), userId);
+      allow update: if isOwner(userId)
+        && isValidId(snapshotId)
+        && isValidFleetSnapshot(incoming(), userId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isOwner(userId) && isValidId(snapshotId);
+    }
+
+    match /users/{userId}/vehicleLinks/{linkId} {
+      allow get: if isOwner(userId) && isValidId(linkId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidId(linkId)
+        && isValidDriverVehicleLink(incoming(), userId);
+      allow update: if isOwner(userId)
+        && isValidId(linkId)
+        && isValidDriverVehicleLink(incoming(), userId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isOwner(userId) && isValidId(linkId);
+    }
+
+    // Company <-> Driver shared vehicle records.
+    // shareId is derived deterministically from SHA-256(driverLogin + ":" + password)
+    // so only someone with the exact credentials can address the document directly by get()
+    // or join its memberUids list atomically. list() is strictly scoped to ownerUid / memberUids.
+    match /sharedVehicles/{shareId} {
+      allow get: if isSignedIn() && isValidId(shareId) && (
+        existing().ownerUid == request.auth.uid
+        || request.auth.uid in existing().memberUids
+        || shareId == existing().accessCodeHash
+      );
+
+      allow list: if isSignedIn() && (
+        existing().ownerUid == request.auth.uid
+        || request.auth.uid in existing().memberUids
+      );
+
+      allow create: if isSignedIn()
+        && isValidId(shareId)
+        && isValidSharedVehicle(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().memberUids == [request.auth.uid];
+
+      allow update: if isSignedIn()
+        && isValidId(shareId)
+        && isValidSharedVehicle(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Company owner can update payload / details / rotate member list (keeping ownerUid)
+          existing().ownerUid == request.auth.uid
+          // Already-joined driver can update synced truckPayloadJson & updatedAt only
+          || (
+            request.auth.uid in existing().memberUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['truckPayloadJson', 'updatedAt'])
+          )
+          // New driver who knows the exact secret shareId == accessCodeHash may self-join memberUids only
+          || (
+            shareId == existing().accessCodeHash
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+            && request.auth.uid in incoming().memberUids
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+          )
+        );
+
+      allow delete: if isSignedIn()
+        && isValidId(shareId)
+        && existing().ownerUid == request.auth.uid;
+    }
+  }
+}
