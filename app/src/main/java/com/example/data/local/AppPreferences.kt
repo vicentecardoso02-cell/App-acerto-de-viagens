@@ -404,6 +404,28 @@ class AppPreferences(context: Context) {
         return Base64.encodeToString(bytes, Base64.NO_WRAP)
     }
 
+    fun addServiceCreatedPlanId(planId: Int) {
+        if (planId <= 0) return
+        val current = getServiceCreatedPlanIds().toMutableSet()
+        current.add(planId.toString())
+        prefs.edit().putStringSet(KEY_SERVICE_CREATED_PLAN_IDS, current).apply()
+    }
+
+    fun removeServiceCreatedPlanId(planId: Int) {
+        val current = getServiceCreatedPlanIds().toMutableSet()
+        if (current.remove(planId.toString())) {
+            prefs.edit().putStringSet(KEY_SERVICE_CREATED_PLAN_IDS, current).apply()
+        }
+    }
+
+    fun isServiceCreatedPlanId(planId: Int): Boolean {
+        return getServiceCreatedPlanIds().contains(planId.toString())
+    }
+
+    private fun getServiceCreatedPlanIds(): Set<String> {
+        return prefs.getStringSet(KEY_SERVICE_CREATED_PLAN_IDS, emptySet()) ?: emptySet()
+    }
+
     companion object {
         private const val KEY_PROFILE_NAME = "profile_name"
         private const val KEY_PROFILE_COMPANY = "profile_company"
@@ -427,6 +449,7 @@ class AppPreferences(context: Context) {
         private const val KEY_SAVED_BRANDS_PREFIX = "saved_brands_"
         private const val KEY_CUSTOM_TIRE_ACTIONS_PREFIX = "custom_tire_actions_"
         private const val KEY_CUSTOM_WHEEL_ACTIONS_PREFIX = "custom_wheel_actions_"
+        private const val KEY_SERVICE_CREATED_PLAN_IDS = "service_created_plan_ids"
         val DEFAULT_TRUCK_BRANDS = listOf(
             "Volvo",
             "Scania",

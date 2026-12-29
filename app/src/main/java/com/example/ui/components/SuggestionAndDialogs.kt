@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -45,13 +46,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.TruckEntity
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 
 val DEFAULT_FUEL_TYPES = listOf(
@@ -158,6 +162,10 @@ fun SimpleCatalogManagerDialog(
     var editingItem by remember { mutableStateOf<SimpleCatalogItem?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
+    val focusManager = LocalFocusManager.current
+    val errInvalid = tr("Informe um nome válido.", "Enter a valid name.", "Ingresa un nombre válido.")
+    val errTooLong = tr("Use até 48 caracteres.", "Use up to 48 characters.", "Usa hasta 48 caracteres.")
+    val errDup = tr("Esse item já está cadastrado.", "This item is already registered.", "Este elemento ya está registrado.")
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -179,10 +187,11 @@ fun SimpleCatalogManagerDialog(
                         nameText = it
                         errorMsg = null
                     },
-                    label = { Text(if (editingItem == null) inputLabel else "Editar nome") },
+                    label = { Text(if (editingItem == null) inputLabel else tr("Editar nome", "Edit name", "Editar nombre")) },
                     placeholder = { Text(placeholder) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     isError = errorMsg != null,
                     supportingText = errorMsg?.let { msg -> { Text(msg) } },
                     modifier = Modifier
@@ -203,7 +212,7 @@ fun SimpleCatalogManagerDialog(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Text("Cancelar")
+                            Text(tr("Cancelar", "Cancel", "Cancelar"))
                         }
                     }
                     Button(
@@ -215,9 +224,9 @@ fun SimpleCatalogManagerDialog(
                                 it.id != current?.id && it.name.equals(trimmed, ignoreCase = true)
                             }
                             when {
-                                trimmed.isBlank() -> errorMsg = "Informe um nome válido."
-                                trimmed.length > 48 -> errorMsg = "Use até 48 caracteres."
-                                dupBuiltIn || dupCustom -> errorMsg = "Esse item já está cadastrado."
+                                trimmed.isBlank() -> errorMsg = errInvalid
+                                trimmed.length > 48 -> errorMsg = errTooLong
+                                dupBuiltIn || dupCustom -> errorMsg = errDup
                                 current != null -> {
                                     onUpdate(current, trimmed)
                                     editingItem = null
@@ -243,13 +252,13 @@ fun SimpleCatalogManagerDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (editingItem == null) "Cadastrar" else "Salvar Alteração")
+                        Text(if (editingItem == null) tr("Cadastrar", "Add", "Registrar") else tr("Salvar Alteração", "Save Changes", "Guardar Cambio"))
                     }
                 }
 
                 if (builtInDefaults.isNotEmpty()) {
                     Text(
-                        text = "Padrões disponíveis",
+                        text = tr("Padrões disponíveis", "Default options", "Opciones predeterminadas"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -282,7 +291,7 @@ fun SimpleCatalogManagerDialog(
                     )
                 } else {
                     Text(
-                        text = "Cadastrados (${items.size})",
+                        text = tr("Cadastrados (${items.size})", "Registered (${items.size})", "Registrados (${items.size})"),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -326,7 +335,7 @@ fun SimpleCatalogManagerDialog(
                                         }) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Edit,
-                                                contentDescription = "Editar ${item.name}",
+                                                contentDescription = "${tr("Editar", "Edit", "Editar")} ${item.name}",
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -340,7 +349,7 @@ fun SimpleCatalogManagerDialog(
                                         }) {
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
-                                                contentDescription = "Excluir ${item.name}",
+                                                contentDescription = "${tr("Excluir", "Delete", "Eliminar")} ${item.name}",
                                                 tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -356,7 +365,7 @@ fun SimpleCatalogManagerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )
@@ -456,7 +465,7 @@ fun SelectActivePlateDialog(
                             if (isSelected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selecionada",
+                                    contentDescription = tr("Selecionada", "Selected", "Seleccionada"),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -549,7 +558,7 @@ fun SelectableCatalogField(
             }
             Icon(
                 imageVector = Icons.Rounded.ArrowDropDown,
-                contentDescription = "Selecionar $label",
+                contentDescription = "${tr("Selecionar", "Select", "Seleccionar")} $label",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -562,6 +571,8 @@ fun SelectableCatalogField(
             options.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
         }
 
+        val pickerFocus = LocalFocusManager.current
+        val errBlankName = tr("Informe um nome para cadastrar.", "Enter a name to add.", "Ingresa un nombre para registrar.")
         AlertDialog(
             onDismissRequest = { showPicker = false },
             title = { Text(dialogTitle) },
@@ -578,10 +589,11 @@ fun SelectableCatalogField(
                             newEntryText = it
                             errorMsg = null
                         },
-                        label = { Text("Novo ou buscar") },
+                        label = { Text(tr("Novo ou buscar", "New or search", "Nuevo o buscar")) },
                         placeholder = { Text(placeholder) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { pickerFocus.clearFocus() }),
                         isError = errorMsg != null,
                         supportingText = errorMsg?.let { msg -> { Text(msg) } },
                         modifier = Modifier
@@ -592,7 +604,7 @@ fun SelectableCatalogField(
                         onClick = {
                             val trimmed = newEntryText.trim()
                             if (trimmed.isBlank()) {
-                                errorMsg = "Informe um nome para cadastrar."
+                                errorMsg = errBlankName
                             } else {
                                 if (cleanOptions.none { it.equals(trimmed, ignoreCase = true) }) {
                                     onRegisterNew(trimmed)
@@ -609,7 +621,7 @@ fun SelectableCatalogField(
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Cadastrar")
+                        Text(tr("Cadastrar", "Add", "Registrar"))
                     }
                     if (allowClear) {
                         OutlinedButton(
@@ -623,7 +635,7 @@ fun SelectableCatalogField(
                                 .height(48.dp)
                                 .testTag("${testTag}_clear_button")
                         ) {
-                            Text("Deixar vazio")
+                            Text(tr("Deixar vazio", "Leave empty", "Dejar vacío"))
                         }
                     }
 
@@ -635,13 +647,17 @@ fun SelectableCatalogField(
 
                     if (filtered.isEmpty()) {
                         Text(
-                            text = "Nenhuma opção cadastrada ainda. Digite acima e toque em Cadastrar.",
+                            text = tr(
+                                "Nenhuma opção cadastrada ainda. Digite acima e toque em Cadastrar.",
+                                "No options yet. Type above and tap Add.",
+                                "Aún no hay opciones. Escribe arriba y toca Registrar."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
                         Text(
-                            text = "Opções disponíveis (${filtered.size})",
+                            text = tr("Opções disponíveis (${filtered.size})", "Available options (${filtered.size})", "Opciones disponibles (${filtered.size})"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -680,7 +696,7 @@ fun SelectableCatalogField(
                                     if (selected) {
                                         Icon(
                                             imageVector = Icons.Rounded.Check,
-                                            contentDescription = "Selecionado",
+                                            contentDescription = tr("Selecionado", "Selected", "Seleccionado"),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -694,7 +710,7 @@ fun SelectableCatalogField(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showPicker = false }) {
-                    Text("Fechar")
+                    Text(tr("Fechar", "Close", "Cerrar"))
                 }
             }
         )

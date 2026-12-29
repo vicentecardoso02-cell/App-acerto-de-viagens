@@ -50,6 +50,9 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.FreightDirection
 import com.example.data.local.TripFreightEntity
 import com.example.data.model.DateHelpers
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 import java.util.Calendar
 
@@ -74,6 +77,8 @@ fun TripFreightFormSheet(
     onDismiss: () -> Unit,
     onSave: (TripFreightEntity) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var direction by remember {
         mutableStateOf(existingFreight?.direction ?: suggestedDirection)
@@ -152,17 +157,17 @@ fun TripFreightFormSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (existingFreight == null) "Novo Frete / Destino" else "Editar Frete",
+                text = if (existingFreight == null) tr("Novo Frete / Destino", "New Freight / Destination", "Nuevo Flete / Destino") else tr("Editar Frete", "Edit Freight", "Editar Flete"),
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
-                text = "Viagem: $tripRouteLabel",
+                text = "${tr("Viagem", "Trip", "Viaje")}: $tripRouteLabel",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
             )
 
-            Text("Sentido do Frete", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Sentido do Frete", "Freight Direction", "Sentido del Flete"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FreightDirection.entries.forEach { dir ->
                     val icon = if (dir == FreightDirection.IDA) {
@@ -176,7 +181,7 @@ fun TripFreightFormSheet(
                         leadingIcon = {
                             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
-                        label = { Text(dir.label) },
+                        label = { Text(AppLocale.freightDirectionLabel(dir, lang)) },
                         modifier = Modifier.testTag("freight_direction_${dir.name.lowercase()}")
                     )
                 }
@@ -184,10 +189,10 @@ fun TripFreightFormSheet(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SelectableCatalogField(
-                    label = "Origem",
+                    label = tr("Origem", "Origin", "Origen"),
                     value = origin,
                     placeholder = "Curitiba/PR",
-                    dialogTitle = "Origem",
+                    dialogTitle = tr("Origem", "Origin", "Origen"),
                     options = recentOrigins,
                     onValueSelected = { origin = it; errorMsg = null },
                     onRegisterNew = { onAddRoute(it) },
@@ -195,10 +200,10 @@ fun TripFreightFormSheet(
                     modifier = Modifier.weight(1f)
                 )
                 SelectableCatalogField(
-                    label = "Destino",
+                    label = tr("Destino", "Destination", "Destino"),
                     value = destination,
                     placeholder = "São Paulo/SP",
-                    dialogTitle = "Destino",
+                    dialogTitle = tr("Destino", "Destination", "Destino"),
                     options = recentDestinations,
                     onValueSelected = { destination = it; errorMsg = null },
                     onRegisterNew = { onAddRoute(it) },
@@ -208,10 +213,10 @@ fun TripFreightFormSheet(
             }
 
             SelectableCatalogField(
-                label = "Cliente / Transportadora (opcional)",
+                label = tr("Cliente / Transportadora (opcional)", "Client / Carrier (optional)", "Cliente / Transportista (opcional)"),
                 value = client,
-                placeholder = "Selecionar ou cadastrar",
-                dialogTitle = "Cliente / Transportadora",
+                placeholder = tr("Selecionar ou cadastrar", "Select or add", "Seleccionar o registrar"),
+                dialogTitle = tr("Cliente / Transportadora", "Client / Carrier", "Cliente / Transportista"),
                 options = recentClients,
                 onValueSelected = { client = it },
                 onRegisterNew = { onAddClient(it) },
@@ -220,10 +225,10 @@ fun TripFreightFormSheet(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
                 SelectableCatalogField(
-                    label = "Carga (opcional)",
+                    label = tr("Carga (opcional)", "Cargo (optional)", "Carga (opcional)"),
                     value = cargoType,
-                    placeholder = "Selecionar ou cadastrar",
-                    dialogTitle = "Tipo de Carga",
+                    placeholder = tr("Selecionar ou cadastrar", "Select or add", "Seleccionar o registrar"),
+                    dialogTitle = tr("Tipo de Carga", "Cargo Type", "Tipo de Carga"),
                     options = recentCargoTypes,
                     onValueSelected = { cargoType = it },
                     onRegisterNew = { onAddCargoType(it) },
@@ -233,15 +238,16 @@ fun TripFreightFormSheet(
                 OutlinedTextField(
                     value = weightText,
                     onValueChange = { weightText = it },
-                    label = { Text("Peso (t)") },
+                    label = { Text(tr("Peso (t)", "Weight (t)", "Peso (t)")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(0.75f)
                 )
             }
 
             DateSelectorField(
-                label = "Data do Frete",
+                label = tr("Data do Frete", "Freight Date", "Fecha del Flete"),
                 dateMillis = dateMillis,
                 onDateSelected = { dateMillis = it }
             )
@@ -250,9 +256,10 @@ fun TripFreightFormSheet(
                 OutlinedTextField(
                     value = odoText,
                     onValueChange = { odoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("Quilometragem (km)") },
+                    label = { Text(tr("Quilometragem (km)", "Odometer (km)", "Kilometraje (km)")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.fillMaxWidth().testTag("extra_freight_odometer_input")
                 )
                 LastOdometerHint(lastKm = lastRecordedOdometerKm)
@@ -261,36 +268,38 @@ fun TripFreightFormSheet(
             OutlinedTextField(
                 value = freightText,
                 onValueChange = { freightText = it; errorMsg = null },
-                label = { Text("Valor do Frete (R$)") },
+                label = { Text(tr("Valor do Frete (R$)", "Freight Value ($)", "Valor del Flete ($)")) },
                 placeholder = { Text("0,00") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("extra_freight_value_input")
             )
 
             OutlinedTextField(
                 value = commissionText,
                 onValueChange = { commissionText = it; errorMsg = null },
-                label = { Text("Comissão (%)") },
-                placeholder = { Text("Ex: 10") },
+                label = { Text(tr("Comissão (%)", "Commission (%)", "Comisión (%)")) },
+                placeholder = { Text(tr("Ex: 10", "E.g.: 10", "Ej: 10")) },
                 supportingText = if (parsedFreightPreview > 0.0 && parsedCommissionPreview > 0.0) {
                     {
                         Text(
-                            "Despesa automática de comissão: ${formatCurrency(computedCommissionValue)}",
+                            tr("Despesa automática de comissão: ${formatCurrency(computedCommissionValue)}", "Auto commission expense: ${formatCurrency(computedCommissionValue)}", "Gasto automático de comisión: ${formatCurrency(computedCommissionValue)}"),
                             color = FrotaTheme.extra.warning,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 } else {
-                    { Text("Cria automaticamente a despesa de comissão vinculada ao frete.") }
+                    { Text(tr("Cria automaticamente a despesa de comissão vinculada ao frete.", "Automatically creates the commission expense linked to this freight.", "Crea automáticamente el gasto de comisión vinculado al flete.")) }
                 },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("extra_freight_commission_input")
             )
 
-            val taxFocus = LocalFocusManager.current
-            Text("Descontos / Impostos automáticos (opcional)", style = MaterialTheme.typography.labelLarge)
+            val taxFocus = focusManager
+            Text(tr("Descontos / Impostos automáticos (opcional)", "Auto discounts / taxes (optional)", "Descuentos / Impuestos automáticos (opcional)"), style = MaterialTheme.typography.labelLarge)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -303,7 +312,7 @@ fun TripFreightFormSheet(
                     placeholder = { Text("0,00") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Right) }),
+                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(1f).testTag("extra_freight_inss_input")
                 )
                 OutlinedTextField(
@@ -313,7 +322,7 @@ fun TripFreightFormSheet(
                     placeholder = { Text("0,00") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Right) }),
+                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(1f).testTag("extra_freight_sest_senat_input")
                 )
                 OutlinedTextField(
@@ -323,17 +332,17 @@ fun TripFreightFormSheet(
                     placeholder = { Text("0,00") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Down) }),
+                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(1f).testTag("extra_freight_irrf_input")
                 )
             }
             Text(
-                text = "Valores informados entram automaticamente como despesa da viagem.",
+                text = tr("Valores informados entram automaticamente como despesa da viagem.", "Entered values are automatically logged as trip expenses.", "Los valores ingresados se registran automáticamente como gasto del viaje."),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Text("Adiantamento e Saldo", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Adiantamento e Saldo", "Advance & Balance", "Anticipo y Saldo"), style = MaterialTheme.typography.labelLarge)
             if (parsedFreightPreview > 0.0) {
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -356,50 +365,56 @@ fun TripFreightFormSheet(
             OutlinedTextField(
                 value = advanceText,
                 onValueChange = { advanceText = it; errorMsg = null },
-                label = { Text("Adiantamento (R$)") },
+                label = { Text(tr("Adiantamento (R$)", "Advance ($)", "Anticipo ($)")) },
                 placeholder = { Text("0,00") },
                 supportingText = if (parsedFreightPreview > 0.0) {
-                    { Text("Saldo restante: ${formatCurrency(computedBalancePreview)}") }
+                    { Text(tr("Saldo restante: ${formatCurrency(computedBalancePreview)}", "Remaining balance: ${formatCurrency(computedBalancePreview)}", "Saldo restante: ${formatCurrency(computedBalancePreview)}")) }
                 } else null,
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("extra_freight_advance_input")
             )
 
             if (parsedAdvancePreview > 0.0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = advanceReceived, onCheckedChange = { advanceReceived = it })
-                    Text("Adiantamento já recebido", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Adiantamento já recebido", "Advance already received", "Anticipo ya recibido"), style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (computedBalancePreview > 0.0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = balanceReceived, onCheckedChange = { balanceReceived = it })
-                    Text("Saldo já recebido (quitado)", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Saldo já recebido (quitado)", "Balance received (settled)", "Saldo ya recibido (liquidado)"), style = MaterialTheme.typography.bodySmall)
                 }
             }
 
             if (!balanceReceived && computedBalancePreview > 0.0) {
-                Text("Lembrete do Saldo", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Lembrete do Saldo", "Balance Reminder", "Recordatorio de Saldo"), style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     DateSelectorField(
-                        label = "Lembrete do Saldo",
+                        label = tr("Lembrete do Saldo", "Balance Reminder", "Recordatorio de Saldo"),
                         dateMillis = balanceDueDateMillis ?: DateHelpers.todayNoonMillis(),
                         onDateSelected = { balanceDueDateMillis = it },
                         modifier = Modifier.weight(1f)
                     )
                     if (balanceDueDateMillis != null) {
                         IconButton(onClick = { balanceDueDateMillis = null }) {
-                            Icon(Icons.Rounded.Clear, contentDescription = "Limpar data do lembrete")
+                            Icon(Icons.Rounded.Clear, contentDescription = tr("Limpar data do lembrete", "Clear reminder date", "Limpiar fecha del aviso"))
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0 to "Hoje", 3 to "+3 dias", 7 to "+7 dias", 15 to "+15 dias").forEach { (days, label) ->
+                    listOf(
+                        0 to tr("Hoje", "Today", "Hoy"),
+                        3 to tr("+3 dias", "+3 days", "+3 días"),
+                        7 to tr("+7 dias", "+7 days", "+7 días"),
+                        15 to tr("+15 dias", "+15 days", "+15 días")
+                    ).forEach { (days, label) ->
                         FilterChip(
                             selected = false,
                             onClick = {
@@ -419,10 +434,11 @@ fun TripFreightFormSheet(
                 OutlinedTextField(
                     value = balanceReminderNote,
                     onValueChange = { balanceReminderNote = it },
-                    label = { Text("Nota do lembrete (opcional)") },
-                    placeholder = { Text("Ex: Pagar após entrega") },
+                    label = { Text(tr("Nota do lembrete (opcional)", "Reminder note (optional)", "Nota del aviso (opcional)")) },
+                    placeholder = { Text(tr("Ex: Pagar após entrega", "E.g.: Pay after delivery", "Ej: Pagar tras entrega")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -430,8 +446,10 @@ fun TripFreightFormSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Observações (opcional)") },
+                label = { Text(tr("Observações (opcional)", "Notes (optional)", "Observaciones (opcional)")) },
                 maxLines = 2,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -448,7 +466,7 @@ fun TripFreightFormSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
@@ -456,12 +474,12 @@ fun TripFreightFormSheet(
                         val commissionPct = if (commissionText.isBlank()) 0.0 else parseDecimalInput(commissionText)
                         val advVal = if (advanceText.isBlank()) 0.0 else parseDecimalInput(advanceText)
                         when {
-                            origin.isBlank() || destination.isBlank() -> errorMsg = "Informe origem e destino."
-                            freightVal == null || freightVal <= 0.0 -> errorMsg = "Informe o valor do frete."
+                            origin.isBlank() || destination.isBlank() -> errorMsg = AppLocale.tr(lang, "Informe origem e destino.", "Enter origin and destination.", "Ingrese origen y destino.")
+                            freightVal == null || freightVal <= 0.0 -> errorMsg = AppLocale.tr(lang, "Informe o valor do frete.", "Enter the freight value.", "Ingrese el valor del flete.")
                             commissionPct == null || commissionPct < 0.0 || commissionPct > 100.0 ->
-                                errorMsg = "Informe uma comissão entre 0% e 100%."
-                            advVal == null || advVal < 0.0 -> errorMsg = "Informe um adiantamento válido."
-                            advVal > freightVal -> errorMsg = "O adiantamento não pode ser maior que o valor do frete."
+                                errorMsg = AppLocale.tr(lang, "Informe uma comissão entre 0% e 100%.", "Enter a commission between 0% and 100%.", "Ingrese una comisión entre 0% y 100%.")
+                            advVal == null || advVal < 0.0 -> errorMsg = AppLocale.tr(lang, "Informe um adiantamento válido.", "Enter a valid advance amount.", "Ingrese un anticipo válido.")
+                            advVal > freightVal -> errorMsg = AppLocale.tr(lang, "O adiantamento não pode ser maior que o valor do frete.", "Advance cannot exceed freight value.", "El anticipo no puede superar el valor del flete.")
                             else -> {
                                 val entity = (existingFreight ?: TripFreightEntity(
                                     tripId = tripId,
@@ -497,7 +515,7 @@ fun TripFreightFormSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.3f).height(48.dp).testTag("save_extra_freight_button")
                 ) {
-                    Text("Salvar Frete")
+                    Text(tr("Salvar Frete", "Save Freight", "Guardar Flete"))
                 }
             }
         }

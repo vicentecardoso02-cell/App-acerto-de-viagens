@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,12 +41,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.FuelEntry
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 
 data class FuelRowState(
@@ -150,6 +155,7 @@ fun MultiFuelEntriesSection(
     onOpenFuelTypeManager: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
     var pickingFuelForRowIndex by remember { mutableStateOf<Int?>(null) }
 
     val totalValue = rows.sumOf { it.toFuelEntry()?.totalValue ?: 0.0 }
@@ -165,7 +171,7 @@ fun MultiFuelEntriesSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Combustíveis (${rows.size})",
+                text = tr("Combustíveis (${rows.size})", "Fuels (${rows.size})", "Combustibles (${rows.size})"),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -189,7 +195,7 @@ fun MultiFuelEntriesSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (rows.size > 1) "Combustível ${index + 1}" else "Tipo de combustível",
+                            text = if (rows.size > 1) tr("Combustível ${index + 1}", "Fuel ${index + 1}", "Combustible ${index + 1}") else tr("Tipo de combustível", "Fuel type", "Tipo de combustible"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
@@ -201,7 +207,7 @@ fun MultiFuelEntriesSection(
                             ) {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Remover combustível ${index + 1}",
+                                    contentDescription = tr("Remover combustível ${index + 1}", "Remove fuel ${index + 1}", "Quitar combustible ${index + 1}"),
                                     tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -239,7 +245,7 @@ fun MultiFuelEntriesSection(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = row.fuelType.ifBlank { "Selecionar combustível" },
+                                    text = row.fuelType.ifBlank { tr("Selecionar combustível", "Select fuel", "Seleccionar combustible") },
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -248,7 +254,7 @@ fun MultiFuelEntriesSection(
                             }
                             Icon(
                                 Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Escolher combustível",
+                                contentDescription = tr("Escolher combustível", "Choose fuel", "Elegir combustible"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -260,10 +266,11 @@ fun MultiFuelEntriesSection(
                             onValueChange = { newText ->
                                 onUpdateRow(index, updateFuelField(row, "value", newText))
                             },
-                            label = { Text("Valor (R$)") },
+                            label = { Text(tr("Valor (R$)", "Amount ($)", "Monto ($)")) },
                             placeholder = { Text("0,00") },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                             modifier = Modifier.weight(1f).testTag("fuel_value_input_$index")
                         )
                         OutlinedTextField(
@@ -271,10 +278,11 @@ fun MultiFuelEntriesSection(
                             onValueChange = { newText ->
                                 onUpdateRow(index, updateFuelField(row, "liters", newText))
                             },
-                            label = { Text("Litros") },
+                            label = { Text(tr("Litros", "Liters", "Litros")) },
                             placeholder = { Text("0,0") },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                             modifier = Modifier.weight(0.9f).testTag("fuel_liters_input_$index")
                         )
                     }
@@ -284,13 +292,14 @@ fun MultiFuelEntriesSection(
                         onValueChange = { newText ->
                             onUpdateRow(index, updateFuelField(row, "price", newText))
                         },
-                        label = { Text("Preço por litro (R$/L)") },
+                        label = { Text(tr("Preço por litro (R$/L)", "Price per liter ($/L)", "Precio por litro ($/L)")) },
                         placeholder = { Text("0,000") },
                         supportingText = {
-                            Text("Preencha 2 campos para calcular o 3º automaticamente.")
+                            Text(tr("Preencha 2 campos para calcular o 3º automaticamente.", "Fill 2 fields to calculate the 3rd automatically.", "Complete 2 campos para calcular el 3º automáticamente."))
                         },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                         modifier = Modifier.fillMaxWidth().testTag("fuel_price_input_$index")
                     )
                 }
@@ -307,7 +316,7 @@ fun MultiFuelEntriesSection(
         ) {
             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Adicionar outro combustível")
+            Text(tr("Adicionar outro combustível", "Add another fuel", "Agregar otro combustible"))
         }
 
         val validEntries = rows.mapNotNull { it.toFuelEntry() }
@@ -325,7 +334,7 @@ fun MultiFuelEntriesSection(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Resumo por combustível",
+                        text = tr("Resumo por combustível", "Summary by fuel", "Resumen por combustible"),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -375,7 +384,7 @@ fun MultiFuelEntriesSection(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Total Geral",
+                                text = tr("Total Geral", "Grand Total", "Total General"),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -398,7 +407,7 @@ fun MultiFuelEntriesSection(
         if (currentRow != null) {
             AlertDialog(
                 onDismissRequest = { pickingFuelForRowIndex = null },
-                title = { Text("Escolher combustível") },
+                title = { Text(tr("Escolher combustível", "Choose fuel", "Elegir combustible")) },
                 text = {
                     Column(
                         modifier = Modifier
@@ -435,7 +444,7 @@ fun MultiFuelEntriesSection(
                                     if (selected) {
                                         Icon(
                                             Icons.Rounded.Check,
-                                            contentDescription = "Selecionado",
+                                            contentDescription = tr("Selecionado", "Selected", "Seleccionado"),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -457,14 +466,14 @@ fun MultiFuelEntriesSection(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Cadastrar combustível")
+                            Text(tr("Cadastrar combustível", "Add fuel type", "Agregar combustible"))
                         }
                     }
                 },
                 confirmButton = {},
                 dismissButton = {
                     TextButton(onClick = { pickingFuelForRowIndex = null }) {
-                        Text("Fechar")
+                        Text(tr("Fechar", "Close", "Cerrar"))
                     }
                 }
             )

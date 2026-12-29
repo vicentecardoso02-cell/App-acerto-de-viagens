@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.i18n.tr
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -93,7 +94,7 @@ fun DateSelectorField(
             ) {
                 Icon(
                     Icons.Rounded.CalendarMonth,
-                    contentDescription = "Selecionar data",
+                    contentDescription = tr("Selecionar data", "Select date", "Seleccionar fecha"),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -143,12 +144,12 @@ fun DateSelectorField(
                     }
                     showPicker = false
                 }) {
-                    Text("Confirmar")
+                    Text(tr("Confirmar", "Confirm", "Confirmar"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPicker = false }) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
             }
         ) {
@@ -207,7 +208,7 @@ fun TimeSelectorField(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Rounded.Schedule,
-                    contentDescription = "Selecionar hora",
+                    contentDescription = tr("Selecionar hora", "Select time", "Seleccionar hora"),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )

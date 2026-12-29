@@ -73,6 +73,9 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material3.IconButton
 import java.util.Calendar
 import java.security.SecureRandom
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,7 +135,11 @@ fun TruckFormSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (existingTruck == null) "Cadastrar Caminhão" else "Editar Caminhão",
+                text = if (existingTruck == null) {
+                    tr("Cadastrar Caminhão", "Register Truck", "Registrar Camión")
+                } else {
+                    tr("Editar Caminhão", "Edit Truck", "Editar Camión")
+                },
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -141,10 +148,10 @@ fun TruckFormSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it; errorMsg = null },
-                label = { Text("Nome / Modelo (ex: FH 540)") },
+                label = { Text(tr("Nome / Modelo (ex: FH 540)", "Name / Model (e.g. FH 540)", "Nombre / Modelo (ej: FH 540)")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Down) }),
+                keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("truck_name_input")
             )
 
@@ -155,29 +162,29 @@ fun TruckFormSheet(
                 OutlinedTextField(
                     value = plate,
                     onValueChange = { plate = it.uppercase().take(8); errorMsg = null },
-                    label = { Text("Placa") },
+                    label = { Text(tr("Placa", "Plate", "Matrícula")) },
                     placeholder = { Text("ABC-1D23") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Right) }),
+                    keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(1f).testTag("truck_plate_input")
                 )
                 OutlinedTextField(
                     value = yearText,
                     onValueChange = { yearText = it.filter(Char::isDigit).take(4) },
-                    label = { Text("Ano") },
+                    label = { Text(tr("Ano", "Year", "Año")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Down) }),
+                    keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(0.8f)
                 )
             }
 
             SelectableCatalogField(
-                label = "Marca",
+                label = tr("Marca", "Brand", "Marca"),
                 value = brand,
-                placeholder = "Selecionar ou cadastrar marca",
-                dialogTitle = "Marca do Caminhão",
+                placeholder = tr("Selecionar ou cadastrar marca", "Select or add brand", "Seleccionar o registrar marca"),
+                dialogTitle = tr("Marca do Caminhão", "Truck Brand", "Marca del Camión"),
                 options = brandOptions,
                 onValueSelected = { brand = it },
                 onRegisterNew = { newBrand ->
@@ -190,33 +197,33 @@ fun TruckFormSheet(
             OutlinedTextField(
                 value = driverName,
                 onValueChange = { driverName = it },
-                label = { Text("Nome do motorista / gestor") },
+                label = { Text(tr("Nome do motorista / gestor", "Driver / manager name", "Nombre del conductor / gestor")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Down) }),
+                keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("truck_driver_name_input")
             )
 
             OutlinedTextField(
                 value = commissionText,
                 onValueChange = { commissionText = it; errorMsg = null },
-                label = { Text("Comissão padrão (%)") },
-                placeholder = { Text("Ex: 10") },
-                supportingText = { Text("Pré-preenchida nos fretes desta placa.") },
+                label = { Text(tr("Comissão padrão (%)", "Default commission (%)", "Comisión predeterminada (%)")) },
+                placeholder = { Text(tr("Ex: 10", "e.g. 10", "Ej: 10")) },
+                supportingText = { Text(tr("Pré-preenchida nos fretes desta placa.", "Pre-filled on freights for this plate.", "Prellenada en los fletes de esta matrícula.")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Down) }),
+                keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("truck_commission_input")
             )
 
             DateSelectorField(
-                label = "Data do Cadastro",
+                label = tr("Data do Cadastro", "Registration Date", "Fecha de Registro"),
                 dateMillis = createdAtMillis,
                 onDateSelected = { createdAtMillis = it }
             )
 
             TimeSelectorField(
-                label = "Hora do Cadastro",
+                label = tr("Hora do Cadastro", "Registration Time", "Hora de Registro"),
                 timeMillis = createdAtMillis,
                 onTimeSelected = { createdAtMillis = it }
             )
@@ -224,19 +231,24 @@ fun TruckFormSheet(
             OutlinedTextField(
                 value = odoText,
                 onValueChange = { odoText = it.filter { ch -> ch.isDigit() || ch == '.' }; errorMsg = null },
-                label = { Text("Quilometragem inicial (km)") },
-                placeholder = { Text("Ex: 120000") },
+                label = { Text(tr("Quilometragem inicial (km)", "Initial mileage (km)", "Kilometraje inicial (km)")) },
+                placeholder = { Text(tr("Ex: 120000", "e.g. 120000", "Ej: 120000")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Down) }),
+                keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("truck_odometer_input")
             )
 
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Observações (opcional)") },
-                maxLines = 2,
+                label = { Text(tr("Observações (opcional)", "Notes (optional)", "Notas (opcional)")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = if (showDriverCredentials) ImeAction.Next else ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onNext = { truckFocus.moveFocus(FocusDirection.Next) },
+                    onDone = { truckFocus.clearFocus() }
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -261,22 +273,28 @@ fun TruckFormSheet(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "Acesso do Motorista (Nuvem)",
+                                text = tr("Acesso do Motorista (Nuvem)", "Driver Access (Cloud)", "Acceso del Conductor (Nube)"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         Text(
-                            text = "Crie o login e a senha deste veículo para compartilhar com o motorista. Os dois aparelhos sincronizam pela nuvem.",
+                            text = tr(
+                                "Crie o login e a senha deste veículo para compartilhar com o motorista. Os dois aparelhos sincronizam pela nuvem.",
+                                "Create the login and password for this vehicle to share with the driver. Both devices sync via cloud.",
+                                "Crea el usuario y contraseña de este vehículo para compartir con el conductor. Ambos se sincronizan en la nube."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedTextField(
                             value = driverLogin,
                             onValueChange = { driverLogin = it.trim().take(40); errorMsg = null },
-                            label = { Text("Login do motorista") },
+                            label = { Text(tr("Login do motorista", "Driver login", "Usuario del conductor")) },
                             placeholder = { Text("Ex: joao_${plate.lowercase().take(4).ifBlank { "abc" }}") },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { truckFocus.moveFocus(FocusDirection.Next) }),
                             modifier = Modifier.fillMaxWidth().testTag("truck_driver_login_input")
                         )
                         OutlinedTextField(
@@ -284,19 +302,22 @@ fun TruckFormSheet(
                             onValueChange = { driverPassword = it.trim().take(32); errorMsg = null },
                             label = {
                                 Text(
-                                    if (!existingTruck?.driverPasswordHash.isNullOrBlank())
-                                        "Nova senha (deixe vazio para manter)"
-                                    else "Senha do motorista"
+                                    if (!existingTruck?.driverPasswordHash.isNullOrBlank()) {
+                                        tr("Nova senha (deixe vazio para manter)", "New password (leave blank to keep)", "Nueva contraseña (vacío para mantener)")
+                                    } else {
+                                        tr("Senha do motorista", "Driver password", "Contraseña del conductor")
+                                    }
                                 )
                             },
                             singleLine = true,
                             visualTransformation = if (driverPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { truckFocus.clearFocus() }),
                             trailingIcon = {
                                 IconButton(onClick = { driverPasswordVisible = !driverPasswordVisible }) {
                                     Icon(
                                         imageVector = if (driverPasswordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                        contentDescription = "Mostrar ou ocultar senha"
+                                        contentDescription = tr("Mostrar ou ocultar senha", "Show or hide password", "Mostrar u ocultar contraseña")
                                     )
                                 }
                             },
@@ -318,7 +339,7 @@ fun TruckFormSheet(
                         ) {
                             Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.size(6.dp))
-                            Text("Gerar login e senha", fontWeight = FontWeight.SemiBold)
+                            Text(tr("Gerar login e senha", "Generate login & password", "Generar usuario y contraseña"), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -332,6 +353,13 @@ fun TruckFormSheet(
                 )
             }
 
+            val errTruckName = tr("Informe o nome ou modelo do caminhão.", "Enter the truck name or model.", "Ingresa el nombre o modelo del camión.")
+            val errTruckPlate = tr("Informe a placa do caminhão.", "Enter the truck plate.", "Ingresa la matrícula del camión.")
+            val errTruckComm = tr("Informe uma comissão entre 0% e 100%.", "Enter a commission between 0% and 100%.", "Ingresa una comisión entre 0% y 100%.")
+            val errTruckOdo = tr("Informe um odômetro válido em km.", "Enter a valid odometer in km.", "Ingresa un odómetro válido en km.")
+            val errDrvLogin = tr("Informe um login para acompanhar a senha do motorista.", "Enter a login for the driver password.", "Ingresa un usuario para la contraseña del conductor.")
+            val errDrvPassReq = tr("Informe uma senha (mín. 4 caracteres) para o login do motorista.", "Enter a password (min. 4 chars) for the driver login.", "Ingresa una contraseña (mín. 4 caracteres) para el conductor.")
+            val errDrvPassLen = tr("A senha do motorista deve ter pelo menos 4 caracteres.", "Driver password must be at least 4 characters.", "La contraseña debe tener al menos 4 caracteres.")
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -341,7 +369,7 @@ fun TruckFormSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
@@ -350,17 +378,17 @@ fun TruckFormSheet(
                         val kmL = parseDecimalInput(kmLText) ?: 2.5
                         val commPct = if (commissionText.isBlank()) 0.0 else parseDecimalInput(commissionText)
                         when {
-                            name.isBlank() -> errorMsg = "Informe o nome ou modelo do caminhão."
-                            plate.isBlank() -> errorMsg = "Informe a placa do caminhão."
+                            name.isBlank() -> errorMsg = errTruckName
+                            plate.isBlank() -> errorMsg = errTruckPlate
                             commPct == null || commPct < 0.0 || commPct > 100.0 ->
-                                errorMsg = "Informe uma comissão entre 0% e 100%."
-                            odo == null || odo < 0L -> errorMsg = "Informe um odômetro válido em km."
+                                errorMsg = errTruckComm
+                            odo == null || odo < 0L -> errorMsg = errTruckOdo
                             showDriverCredentials && driverPassword.isNotBlank() && driverLogin.isBlank() ->
-                                errorMsg = "Informe um login para acompanhar a senha do motorista."
+                                errorMsg = errDrvLogin
                             showDriverCredentials && driverLogin.isNotBlank() && driverPassword.isBlank() && existingTruck?.driverPasswordHash.isNullOrBlank() ->
-                                errorMsg = "Informe uma senha (mín. 4 caracteres) para o login do motorista."
+                                errorMsg = errDrvPassReq
                             showDriverCredentials && driverPassword.isNotBlank() && driverPassword.length < 4 ->
-                                errorMsg = "A senha do motorista deve ter pelo menos 4 caracteres."
+                                errorMsg = errDrvPassLen
                             else -> {
                                 val cleanLogin = driverLogin.trim()
                                 val plainPass = driverPassword.trim().takeIf { it.isNotEmpty() }
@@ -401,7 +429,7 @@ fun TruckFormSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.3f).height(48.dp).testTag("save_truck_button")
                 ) {
-                    Text("Salvar Caminhão")
+                    Text(tr("Salvar Caminhão", "Save Truck", "Guardar Camión"))
                 }
             }
         }
@@ -435,8 +463,9 @@ fun OdometerUpdateSheet(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            val odoFocus = LocalFocusManager.current
             Text(
-                text = "Atualizar Odômetro",
+                text = tr("Atualizar Odômetro", "Update Odometer", "Actualizar Odómetro"),
                 style = MaterialTheme.typography.headlineSmall
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -444,7 +473,7 @@ fun OdometerUpdateSheet(
                 PlateTag(plate = truck.plate)
             }
             Text(
-                text = "Leitura atual: ${formatKm(truck.currentOdometerKm)}",
+                text = "${tr("Leitura atual", "Current reading", "Lectura actual")}: ${formatKm(truck.currentOdometerKm)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -453,9 +482,10 @@ fun OdometerUpdateSheet(
                 OutlinedTextField(
                     value = newKmText,
                     onValueChange = { newKmText = it.filter { ch -> ch.isDigit() || ch == '.' }; errorMsg = null },
-                    label = { Text("Novo odômetro (km)") },
+                    label = { Text(tr("Novo odômetro (km)", "New odometer (km)", "Nuevo odómetro (km)")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { odoFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.fillMaxWidth().testTag("odometer_new_value_input")
                 )
                 LastOdometerHint(lastKm = lastRecordedOdometerKm ?: truck.currentOdometerKm)
@@ -464,8 +494,10 @@ fun OdometerUpdateSheet(
             OutlinedTextField(
                 value = source,
                 onValueChange = { source = it },
-                label = { Text("Origem / Motivo") },
+                label = { Text(tr("Origem / Motivo", "Source / Reason", "Origen / Motivo")) },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { odoFocus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -473,6 +505,12 @@ fun OdometerUpdateSheet(
                 Text(errorMsg!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
+            val errMinOdo = tr(
+                "Informe uma leitura igual ou maior que ${formatKm(truck.currentOdometerKm)}.",
+                "Enter a reading equal to or greater than ${formatKm(truck.currentOdometerKm)}.",
+                "Ingresa una lectura igual o mayor a ${formatKm(truck.currentOdometerKm)}."
+            )
+            val defaultManualSrc = tr("Leitura Manual", "Manual Reading", "Lectura Manual")
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -482,7 +520,7 @@ fun OdometerUpdateSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
@@ -497,15 +535,15 @@ fun OdometerUpdateSheet(
                         } else null
                         when {
                             km == null || km < truck.currentOdometerKm ->
-                                errorMsg = "Informe uma leitura igual ou maior que ${formatKm(truck.currentOdometerKm)}."
+                                errorMsg = errMinOdo
                             conflict != null -> errorMsg = conflict
-                            else -> onSave(km, source.trim().ifBlank { "Leitura Manual" })
+                            else -> onSave(km, source.trim().ifBlank { defaultManualSrc })
                         }
                     },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.3f).height(48.dp).testTag("save_odometer_button")
                 ) {
-                    Text("Atualizar km")
+                    Text(tr("Atualizar km", "Update km", "Actualizar km"))
                 }
             }
         }
@@ -615,12 +653,17 @@ fun TripFormSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            val lang = LocalAppLanguage.current
             Text(
-                text = if (existingTrip == null) "Registrar Novo Frete" else "Editar Viagem",
+                text = if (existingTrip == null) {
+                    tr("Registrar Novo Frete", "Register New Freight", "Registrar Nuevo Flete")
+                } else {
+                    tr("Editar Viagem", "Edit Trip", "Editar Viaje")
+                },
                 style = MaterialTheme.typography.headlineSmall
             )
 
-            Text("Sentido do Frete", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Sentido do Frete", "Freight Direction", "Sentido del Flete"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FreightDirection.entries.forEach { dir ->
                     val icon = if (dir == FreightDirection.IDA) {
@@ -634,7 +677,7 @@ fun TripFormSheet(
                         leadingIcon = {
                             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
-                        label = { Text(dir.label) },
+                        label = { Text(AppLocale.freightDirectionLabel(dir, lang)) },
                         modifier = Modifier.testTag("trip_direction_${dir.name.lowercase()}")
                     )
                 }
@@ -642,10 +685,10 @@ fun TripFormSheet(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SelectableCatalogField(
-                    label = "Origem",
+                    label = tr("Origem", "Origin", "Origen"),
                     value = origin,
                     placeholder = "São Paulo/SP",
-                    dialogTitle = "Origem",
+                    dialogTitle = tr("Origem", "Origin", "Origen"),
                     options = recentOrigins,
                     onValueSelected = { origin = it; errorMsg = null },
                     onRegisterNew = { onAddRoute(it) },
@@ -653,10 +696,10 @@ fun TripFormSheet(
                     modifier = Modifier.weight(1f)
                 )
                 SelectableCatalogField(
-                    label = "Destino",
+                    label = tr("Destino", "Destination", "Destino"),
                     value = destination,
                     placeholder = "Curitiba/PR",
-                    dialogTitle = "Destino",
+                    dialogTitle = tr("Destino", "Destination", "Destino"),
                     options = recentDestinations,
                     onValueSelected = { destination = it; errorMsg = null },
                     onRegisterNew = { onAddRoute(it) },
@@ -666,10 +709,10 @@ fun TripFormSheet(
             }
 
             SelectableCatalogField(
-                label = "Cliente / Transportadora",
+                label = tr("Cliente / Transportadora", "Client / Carrier", "Cliente / Transportista"),
                 value = client,
-                placeholder = "Selecionar ou cadastrar",
-                dialogTitle = "Cliente / Transportadora",
+                placeholder = tr("Selecionar ou cadastrar", "Select or add", "Seleccionar o registrar"),
+                dialogTitle = tr("Cliente / Transportadora", "Client / Carrier", "Cliente / Transportista"),
                 options = recentClients,
                 onValueSelected = { client = it },
                 onRegisterNew = { onAddClient(it) },
@@ -679,10 +722,10 @@ fun TripFormSheet(
             val taxFocus = LocalFocusManager.current
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
                 SelectableCatalogField(
-                    label = "Tipo de Carga",
+                    label = tr("Tipo de Carga", "Cargo Type", "Tipo de Carga"),
                     value = cargoType,
-                    placeholder = "Grãos, Paletizada...",
-                    dialogTitle = "Tipo de Carga",
+                    placeholder = tr("Grãos, Paletizada...", "Grain, Palletized...", "Granos, Paletizada..."),
+                    dialogTitle = tr("Tipo de Carga", "Cargo Type", "Tipo de Carga"),
                     options = recentCargoTypes,
                     onValueSelected = { cargoType = it },
                     onRegisterNew = { onAddCargoType(it) },
@@ -692,10 +735,10 @@ fun TripFormSheet(
                 OutlinedTextField(
                     value = weightText,
                     onValueChange = { weightText = it },
-                    label = { Text("Peso (t)") },
+                    label = { Text(tr("Peso (t)", "Weight (t)", "Peso (t)")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Down) }),
+                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(0.75f)
                 )
             }
@@ -703,11 +746,11 @@ fun TripFormSheet(
             OutlinedTextField(
                 value = freightText,
                 onValueChange = { freightText = it; errorMsg = null },
-                label = { Text("Valor do Frete (R$)") },
+                label = { Text(tr("Valor do Frete (R$)", "Freight Value (R$)", "Valor del Flete (R$)")) },
                 placeholder = { Text("0,00") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Down) }),
+                keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("trip_freight_input")
             )
 
@@ -721,26 +764,26 @@ fun TripFormSheet(
             OutlinedTextField(
                 value = commissionText,
                 onValueChange = { commissionText = it; errorMsg = null },
-                label = { Text("Comissão (%)") },
-                placeholder = { Text("Ex: 10") },
+                label = { Text(tr("Comissão (%)", "Commission (%)", "Comisión (%)")) },
+                placeholder = { Text(tr("Ex: 10", "e.g. 10", "Ej: 10")) },
                 supportingText = if (parsedFreightPreview > 0.0 && parsedCommissionPreview > 0.0) {
                     {
                         Text(
-                            "Despesa automática de comissão: ${formatCurrency(computedCommissionValue)}",
+                            "${tr("Despesa automática de comissão", "Auto commission expense", "Gasto automático de comisión")}: ${formatCurrency(computedCommissionValue)}",
                             color = FrotaTheme.extra.warning,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 } else {
-                    { Text("Cria automaticamente a despesa de comissão vinculada ao frete.") }
+                    { Text(tr("Cria automaticamente a despesa de comissão vinculada ao frete.", "Automatically creates the commission expense linked to this freight.", "Crea automáticamente el gasto de comisión vinculado al flete.")) }
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Down) }),
+                keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("trip_commission_input")
             )
 
-            Text("Descontos / Impostos automáticos (opcional)", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Descontos / Impostos automáticos (opcional)", "Automatic discounts / taxes (optional)", "Descuentos / Impuestos automáticos (opcional)"), style = MaterialTheme.typography.labelLarge)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -753,7 +796,7 @@ fun TripFormSheet(
                     placeholder = { Text("0,00") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Right) }),
+                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(1f).testTag("trip_inss_input")
                 )
                 OutlinedTextField(
@@ -763,7 +806,7 @@ fun TripFormSheet(
                     placeholder = { Text("0,00") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Right) }),
+                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(1f).testTag("trip_sest_senat_input")
                 )
                 OutlinedTextField(
@@ -773,17 +816,17 @@ fun TripFormSheet(
                     placeholder = { Text("0,00") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Down) }),
+                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(1f).testTag("trip_irrf_input")
                 )
             }
             Text(
-                text = "Valores informados entram automaticamente como despesa da viagem.",
+                text = tr("Valores informados entram automaticamente como despesa da viagem.", "Entered values are automatically added as trip expenses.", "Los valores ingresados se agregan automáticamente como gasto del viaje."),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Text("Adiantamento e Saldo (opcional)", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Adiantamento e Saldo (opcional)", "Advance & Balance (optional)", "Anticipo y Saldo (opcional)"), style = MaterialTheme.typography.labelLarge)
             if (parsedFreightPreview > 0.0) {
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -805,42 +848,48 @@ fun TripFormSheet(
             OutlinedTextField(
                 value = advanceText,
                 onValueChange = { advanceText = it; errorMsg = null },
-                label = { Text("Adiantamento (R$)") },
+                label = { Text(tr("Adiantamento (R$)", "Advance (R$)", "Anticipo (R$)")) },
                 placeholder = { Text("0,00") },
                 supportingText = if (parsedFreightPreview > 0.0) {
-                    { Text("Saldo restante: ${formatCurrency(computedBalancePreview)}") }
+                    { Text("${tr("Saldo restante", "Remaining balance", "Saldo restante")}: ${formatCurrency(computedBalancePreview)}") }
                 } else null,
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth().testTag("trip_advance_input")
             )
             if (parsedAdvancePreview > 0.0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = advanceReceived, onCheckedChange = { advanceReceived = it })
-                    Text("Adiantamento já recebido", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Adiantamento já recebido", "Advance already received", "Anticipo ya recibido"), style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (computedBalancePreview > 0.0) {
-                Text("Lembrete do Saldo / Canhoto", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Lembrete do Saldo / Canhoto", "Balance / Receipt Reminder", "Recordatorio de Saldo / Comprobante"), style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     DateSelectorField(
-                        label = "Lembrete do Saldo",
+                        label = tr("Lembrete do Saldo", "Balance Reminder", "Recordatorio de Saldo"),
                         dateMillis = balanceDueDateMillis ?: DateHelpers.todayNoonMillis(),
                         onDateSelected = { balanceDueDateMillis = it },
                         modifier = Modifier.weight(1f)
                     )
                     if (balanceDueDateMillis != null) {
                         IconButton(onClick = { balanceDueDateMillis = null }) {
-                            Icon(Icons.Rounded.Clear, contentDescription = "Limpar data do lembrete")
+                            Icon(Icons.Rounded.Clear, contentDescription = tr("Limpar data do lembrete", "Clear reminder date", "Limpiar fecha del recordatorio"))
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0 to "Hoje", 3 to "+3 dias", 7 to "+7 dias", 15 to "+15 dias").forEach { (days, label) ->
+                    listOf(
+                        0 to tr("Hoje", "Today", "Hoy"),
+                        3 to tr("+3 dias", "+3 days", "+3 días"),
+                        7 to tr("+7 dias", "+7 days", "+7 días"),
+                        15 to tr("+15 dias", "+15 days", "+15 días")
+                    ).forEach { (days, label) ->
                         FilterChip(
                             selected = false,
                             onClick = {
@@ -860,13 +909,15 @@ fun TripFormSheet(
                 OutlinedTextField(
                     value = balanceReminderNote,
                     onValueChange = { balanceReminderNote = it },
-                    label = { Text("Nota do lembrete (ex: após canhoto)") },
+                    label = { Text(tr("Nota do lembrete (ex: após canhoto)", "Reminder note (e.g. after POD)", "Nota del recordatorio (ej: tras comprobante)")) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            Text("Status da Viagem", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Status da Viagem", "Trip Status", "Estado del Viaje"), style = MaterialTheme.typography.labelLarge)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -875,7 +926,7 @@ fun TripFormSheet(
                     FilterChip(
                         selected = status == st,
                         onClick = { status = st },
-                        label = { Text(st.label) }
+                        label = { Text(AppLocale.tripStatusLabel(st, lang)) }
                     )
                 }
             }
@@ -885,9 +936,10 @@ fun TripFormSheet(
                     OutlinedTextField(
                         value = odoStartText,
                         onValueChange = { odoStartText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Km Saída") },
+                        label = { Text(tr("Km Saída", "Start Km", "Km Salida")) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                         modifier = Modifier.fillMaxWidth()
                     )
                     LastOdometerHint(lastKm = lastRecordedOdometerKm ?: selectedTruck?.currentOdometerKm)
@@ -897,9 +949,10 @@ fun TripFormSheet(
                         OutlinedTextField(
                             value = odoEndText,
                             onValueChange = { odoEndText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                            label = { Text("Km Chegada") },
+                            label = { Text(tr("Km Chegada", "End Km", "Km Llegada")) },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { taxFocus.moveFocus(FocusDirection.Next) }),
                             modifier = Modifier.fillMaxWidth()
                         )
                         LastOdometerHint(lastKm = lastRecordedOdometerKm ?: selectedTruck?.currentOdometerKm)
@@ -908,13 +961,13 @@ fun TripFormSheet(
             }
 
             DateSelectorField(
-                label = "Data de Saída",
+                label = tr("Data de Saída", "Start Date", "Fecha de Salida"),
                 dateMillis = startDateMillis,
                 onDateSelected = { startDateMillis = it }
             )
             if (status == TripStatus.CONCLUIDA) {
                 DateSelectorField(
-                    label = "Data de Conclusão",
+                    label = tr("Data de Conclusão", "Completion Date", "Fecha de Finalización"),
                     dateMillis = endDateMillis,
                     onDateSelected = { endDateMillis = it }
                 )
@@ -923,8 +976,10 @@ fun TripFormSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Observações (opcional)") },
-                maxLines = 2,
+                label = { Text(tr("Observações (opcional)", "Notes (optional)", "Notas (opcional)")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { taxFocus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -953,6 +1008,14 @@ fun TripFormSheet(
                 Text(displayError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
+            val errSelectTruck = tr("Cadastre ou selecione um caminhão.", "Register or select a truck.", "Registra o selecciona un camión.")
+            val errOriginDest = tr("Informe origem e destino.", "Enter origin and destination.", "Ingresa origen y destino.")
+            val errFreightVal = tr("Informe o valor do frete.", "Enter the freight value.", "Ingresa el valor del flete.")
+            val errCommVal = tr("Informe uma comissão entre 0% e 100%.", "Enter a commission between 0% and 100%.", "Ingresa una comisión entre 0% y 100%.")
+            val errAdvVal = tr("Informe um adiantamento válido.", "Enter a valid advance amount.", "Ingresa un anticipo válido.")
+            val errAdvGtFreight = tr("Adiantamento não pode ser maior que o valor do frete.", "Advance cannot exceed freight value.", "El anticipo no puede superar el valor del flete.")
+            val errEndKm = tr("Km de chegada deve ser igual ou maior que o km de saída.", "End km must be equal to or greater than start km.", "El km de llegada debe ser igual o mayor al de salida.")
+            val errEndDate = tr("A data de conclusão não pode ser anterior à data de saída.", "Completion date cannot precede start date.", "La fecha de finalización no puede ser anterior a la de salida.")
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -962,7 +1025,7 @@ fun TripFormSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
@@ -991,17 +1054,17 @@ fun TripFormSheet(
                             )
                         } else null
                         when {
-                            selectedTruckId == 0 -> errorMsg = "Cadastre ou selecione um caminhão."
-                            origin.isBlank() || destination.isBlank() -> errorMsg = "Informe origem e destino."
-                            freight == null || freight <= 0.0 -> errorMsg = "Informe o valor do frete."
+                            selectedTruckId == 0 -> errorMsg = errSelectTruck
+                            origin.isBlank() || destination.isBlank() -> errorMsg = errOriginDest
+                            freight == null || freight <= 0.0 -> errorMsg = errFreightVal
                             commissionPct == null || commissionPct < 0.0 || commissionPct > 100.0 ->
-                                errorMsg = "Informe uma comissão entre 0% e 100%."
-                            advance == null || advance < 0.0 -> errorMsg = "Informe um adiantamento válido."
-                            advance > freight -> errorMsg = "Adiantamento não pode ser maior que o valor do frete."
+                                errorMsg = errCommVal
+                            advance == null || advance < 0.0 -> errorMsg = errAdvVal
+                            advance > freight -> errorMsg = errAdvGtFreight
                             status == TripStatus.CONCLUIDA && (odoEnd == null || odoEnd < odoStart) ->
-                                errorMsg = "Km de chegada deve ser igual ou maior que o km de saída."
+                                errorMsg = errEndKm
                             status == TripStatus.CONCLUIDA && OdometerValidator.dayKey(endDateMillis) < OdometerValidator.dayKey(startDateMillis) ->
-                                errorMsg = "A data de conclusão não pode ser anterior à data de saída."
+                                errorMsg = errEndDate
                             startConflict != null -> errorMsg = startConflict
                             endConflict != null -> errorMsg = endConflict
                             else -> {
@@ -1040,7 +1103,7 @@ fun TripFormSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.3f).height(48.dp).testTag("save_trip_button")
                 ) {
-                    Text("Salvar Frete")
+                    Text(tr("Salvar Frete", "Save Freight", "Guardar Flete"))
                 }
             }
         }
@@ -1090,9 +1153,10 @@ fun CompleteTripSheet(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Fechamento de Viagem", style = MaterialTheme.typography.headlineSmall)
+            val closeFocus = LocalFocusManager.current
+            Text(tr("Fechamento de Viagem", "Trip Closing", "Cierre de Viaje"), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "${trip.origin} → ${trip.destination} • ${summary.totalFreightsCount} frete(s)",
+                "${trip.origin} → ${trip.destination} • ${summary.totalFreightsCount} ${tr("frete(s)", "freight(s)", "flete(s)")}",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -1119,23 +1183,27 @@ fun CompleteTripSheet(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Qual a quilometragem de fechamento?",
+                            text = tr("Qual a quilometragem de fechamento?", "What is the closing odometer?", "¿Cuál es el kilometraje de cierre?"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Text(
-                        text = "Km de saída: ${formatKm(trip.odometerStartKm)}",
+                        text = "${tr("Km de saída", "Start km", "Km de salida")}: ${formatKm(trip.odometerStartKm)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    val kmDrivenLabel = tr("Km rodados", "Distance", "Km recorridos")
+                    val profitPerKmLabel = tr("Lucro/km", "Profit/km", "Ganancia/km")
+                    val zeroDistLabel = tr("Distância percorrida: 0 km", "Distance traveled: 0 km", "Distancia recorrida: 0 km")
+                    val mustBeGteLabel = tr("Deve ser maior ou igual a", "Must be greater than or equal to", "Debe ser mayor o igual a")
                     OutlinedTextField(
                         value = endKmText,
                         onValueChange = {
                             endKmText = it.filter { ch -> ch.isDigit() || ch == '.' }
                             errorMsg = null
                         },
-                        label = { Text("Quilometragem de Fechamento (km)") },
+                        label = { Text(tr("Quilometragem de Fechamento (km)", "Closing Mileage (km)", "Kilometraje de Cierre (km)")) },
                         placeholder = { Text("Ex: ${formatKm(trip.odometerStartKm + 500L).removeSuffix(" km")}") },
                         singleLine = true,
                         isError = errorMsg != null || liveEndConflict != null,
@@ -1149,26 +1217,27 @@ fun CompleteTripSheet(
                             previewDist != null && previewDist > 0L -> {
                                 {
                                     Text(
-                                        "Km rodados: ${formatKm(previewDist)} • ${formatCurrency(summary.totalFreightValue / previewDist)}/km • Lucro/km: ${formatCurrency(summary.netProfit / previewDist)}",
+                                        "$kmDrivenLabel: ${formatKm(previewDist)} • ${formatCurrency(summary.totalFreightValue / previewDist)}/km • $profitPerKmLabel: ${formatCurrency(summary.netProfit / previewDist)}",
                                         color = FrotaTheme.extra.profit,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
                             previewDist == 0L -> {
-                                { Text("Distância percorrida: 0 km") }
+                                { Text(zeroDistLabel) }
                             }
                             parsedKm != null && parsedKm < trip.odometerStartKm -> {
                                 {
                                     Text(
-                                        "Deve ser maior ou igual a ${formatKm(trip.odometerStartKm)}",
+                                        "$mustBeGteLabel ${formatKm(trip.odometerStartKm)}",
                                         color = MaterialTheme.colorScheme.error
                                     )
                                 }
                             }
                             else -> null
                         },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { closeFocus.clearFocus() }),
                         modifier = Modifier.fillMaxWidth().testTag("complete_trip_km_input")
                     )
                     LastOdometerHint(lastKm = lastRecordedOdometerKm ?: trip.odometerStartKm)
@@ -1176,7 +1245,7 @@ fun CompleteTripSheet(
             }
 
             DateSelectorField(
-                label = "Data do Fechamento",
+                label = tr("Data do Fechamento", "Closing Date", "Fecha de Cierre"),
                 dateMillis = endDateMillis,
                 onDateSelected = { endDateMillis = it }
             )
@@ -1192,7 +1261,11 @@ fun CompleteTripSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "RESUMO DOS FRETES (${summary.idaFreightsCount} IDA • ${summary.voltaFreightsCount} VOLTA)",
+                        tr(
+                            "RESUMO DOS FRETES (${summary.idaFreightsCount} IDA • ${summary.voltaFreightsCount} VOLTA)",
+                            "FREIGHT SUMMARY (${summary.idaFreightsCount} OUT • ${summary.voltaFreightsCount} RET)",
+                            "RESUMEN DE FLETES (${summary.idaFreightsCount} IDA • ${summary.voltaFreightsCount} VUELTA)"
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold
@@ -1214,16 +1287,16 @@ fun CompleteTripSheet(
 
                     HorizontalDivider(color = FrotaTheme.extra.borderSubtle)
 
-                    ClosingTotalLine("Total de Fretes", formatCurrency(summary.totalFreightValue), FrotaTheme.extra.profit)
-                    ClosingTotalLine("Manutenção", "-${formatCurrency(summary.effectiveMaintenanceTotal)}", FrotaTheme.extra.warning)
-                    ClosingTotalLine("Despesas Operacionais", "-${formatCurrency(summary.operationalExpensesTotal)}", FrotaTheme.extra.loss)
+                    ClosingTotalLine(tr("Total de Fretes", "Total Freight", "Total de Fletes"), formatCurrency(summary.totalFreightValue), FrotaTheme.extra.profit)
+                    ClosingTotalLine(tr("Manutenção", "Maintenance", "Mantenimiento"), "-${formatCurrency(summary.effectiveMaintenanceTotal)}", FrotaTheme.extra.warning)
+                    ClosingTotalLine(tr("Despesas Operacionais", "Operating Expenses", "Gastos Operativos"), "-${formatCurrency(summary.operationalExpensesTotal)}", FrotaTheme.extra.loss)
                     HorizontalDivider(color = FrotaTheme.extra.borderSubtle)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Lucro Líquido Final", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(tr("Lucro Líquido Final", "Final Net Profit", "Ganancia Neta Final"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
                             formatCurrency(summary.netProfit),
                             style = MaterialTheme.typography.titleMedium,
@@ -1232,7 +1305,7 @@ fun CompleteTripSheet(
                         )
                     }
                     Text(
-                        "Adiantamentos: ${formatCurrency(summary.totalAdvanceAmount)} • Saldos: ${formatCurrency(summary.totalBalanceAmount)}",
+                        "${tr("Adiantamentos", "Advances", "Anticipos")}: ${formatCurrency(summary.totalAdvanceAmount)} • ${tr("Saldos", "Balances", "Saldos")}: ${formatCurrency(summary.totalBalanceAmount)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1258,21 +1331,23 @@ fun CompleteTripSheet(
                         )
                         Column {
                             Text(
-                                "Pagamentos em aberto",
+                                tr("Pagamentos em aberto", "Open payments", "Pagos pendientes"),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = FrotaTheme.extra.warning
                             )
+                            val advShort = tr("Adiant.", "Adv.", "Antic.")
+                            val balShort = tr("Saldo", "Bal.", "Saldo")
                             val pendingDetails = buildList {
                                 if (summary.totalPendingAdvanceAmount > 0.01) {
-                                    add("Adiant.: ${formatCurrency(summary.totalPendingAdvanceAmount)}")
+                                    add("$advShort: ${formatCurrency(summary.totalPendingAdvanceAmount)}")
                                 }
                                 if (summary.totalPendingBalanceAmount > 0.01) {
-                                    add("Saldo: ${formatCurrency(summary.totalPendingBalanceAmount)}")
+                                    add("$balShort: ${formatCurrency(summary.totalPendingBalanceAmount)}")
                                 }
                             }.joinToString(" • ")
                             Text(
-                                "$pendingDetails. Eles seguirão nos lembretes após o fechamento.",
+                                "$pendingDetails. ${tr("Eles seguirão nos lembretes após o fechamento.", "They will stay in reminders after closing.", "Seguirán en los recordatorios tras el cierre.")}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = FrotaTheme.extra.warning
                             )
@@ -1282,6 +1357,17 @@ fun CompleteTripSheet(
             }
 
             Spacer(Modifier.height(4.dp))
+            val errCloseDate = tr(
+                "A data de fechamento (${formatDate(endDateMillis)}) não pode ser anterior à saída (${formatDate(trip.startDateMillis)}).",
+                "Closing date (${formatDate(endDateMillis)}) cannot precede start date (${formatDate(trip.startDateMillis)}).",
+                "La fecha de cierre (${formatDate(endDateMillis)}) no puede ser anterior a la salida (${formatDate(trip.startDateMillis)})."
+            )
+            val errCloseKmReq = tr("Informe a quilometragem para fechar a viagem.", "Enter the closing mileage to close the trip.", "Ingresa el kilometraje para cerrar el viaje.")
+            val errCloseKmMin = tr(
+                "A quilometragem deve ser igual ou maior que ${formatKm(trip.odometerStartKm)}.",
+                "Mileage must be equal to or greater than ${formatKm(trip.odometerStartKm)}.",
+                "El kilometraje debe ser igual o mayor a ${formatKm(trip.odometerStartKm)}."
+            )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1291,13 +1377,13 @@ fun CompleteTripSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
                         val endKm = parseLongInput(endKmText)
                         val dateConflict = if (OdometerValidator.dayKey(endDateMillis) < OdometerValidator.dayKey(trip.startDateMillis)) {
-                            "A data de fechamento (${formatDate(endDateMillis)}) não pode ser anterior à saída (${formatDate(trip.startDateMillis)})."
+                            errCloseDate
                         } else null
                         val kmDateConflict = if (endKm != null && endKm >= trip.odometerStartKm) {
                             OdometerValidator.validateConflict(
@@ -1310,10 +1396,10 @@ fun CompleteTripSheet(
                         } else null
                         when {
                             endKmText.isBlank() -> {
-                                errorMsg = "Informe a quilometragem para fechar a viagem."
+                                errorMsg = errCloseKmReq
                             }
                             endKm == null || endKm < trip.odometerStartKm -> {
-                                errorMsg = "A quilometragem deve ser igual ou maior que ${formatKm(trip.odometerStartKm)}."
+                                errorMsg = errCloseKmMin
                             }
                             dateConflict != null -> {
                                 errorMsg = dateConflict
@@ -1328,7 +1414,7 @@ fun CompleteTripSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.3f).height(48.dp).testTag("confirm_complete_trip_button")
                 ) {
-                    Text("Fechar Viagem")
+                    Text(tr("Fechar Viagem", "Close Trip", "Cerrar Viaje"))
                 }
             }
         }

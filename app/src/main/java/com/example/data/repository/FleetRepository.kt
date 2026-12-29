@@ -663,21 +663,31 @@ class FleetRepository(private val database: AppDatabase) {
     }
 
     suspend fun saveMaintenancePlan(plan: MaintenancePlanEntity) {
-        database.withTransaction {
+        saveMaintenancePlanReturning(plan)
+    }
+
+    suspend fun saveMaintenancePlanReturning(plan: MaintenancePlanEntity): MaintenancePlanEntity {
+        return database.withTransaction {
             val savedId = if (plan.id == 0) {
                 dao.insertMaintenancePlan(plan).toInt()
             } else {
                 dao.updateMaintenancePlan(plan)
                 plan.id
             }
-            syncPlanReminder(plan.copy(id = savedId))
+            val savedPlan = plan.copy(id = savedId)
+            syncPlanReminder(savedPlan)
+            savedPlan
         }
     }
 
     suspend fun deleteMaintenancePlan(plan: MaintenancePlanEntity) {
+        deleteMaintenancePlanById(plan.id)
+    }
+
+    suspend fun deleteMaintenancePlanById(planId: Int) {
         database.withTransaction {
-            dao.deleteReminderByLinkedPlanId(plan.id)
-            dao.deleteMaintenancePlan(plan)
+            dao.deleteReminderByLinkedPlanId(planId)
+            dao.deleteMaintenancePlanById(planId)
         }
     }
 

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,12 +60,15 @@ import com.example.data.local.MaintenancePlanEntity
 import com.example.data.local.MaintenanceRecordEntity
 import com.example.data.local.TripFreightEntity
 import com.example.data.local.TripStatus
+import com.example.data.local.TruckEntity
 import com.example.data.model.MaintenancePlanStatus
 import com.example.data.model.MaintenanceUrgency
 import com.example.data.model.TripFinancialSummary
 import com.example.ui.components.CompanyLockedCue
 import com.example.ui.components.DriverEntryBadge
+import com.example.ui.components.ExpenseDetailDialog
 import com.example.ui.components.ExtraFreightPaymentPartitionsCard
+import com.example.ui.components.MaintenanceDetailDialog
 import com.example.ui.components.MaintenanceUrgencyBadge
 import com.example.ui.components.MetricMiniTile
 import com.example.ui.components.PlateTag
@@ -71,10 +76,14 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.TripPaymentPartitionsCard
 import com.example.ui.components.categoryColor
 import com.example.ui.components.categoryIcon
+import com.example.ui.components.closedTripCommissionNote
 import com.example.ui.components.driverHighlightRow
 import com.example.ui.components.formatCurrency
 import com.example.ui.components.formatDate
 import com.example.ui.components.formatKm
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,9 +116,26 @@ fun TripDetailSheet(
     isDriverMode: Boolean = false
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val lang = LocalAppLanguage.current
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Resumo, 1 = Despesas, 2 = Manutenção
+    var detailExpense by remember { mutableStateOf<ExpenseEntity?>(null) }
+    var detailMaintenance by remember { mutableStateOf<MaintenanceRecordEntity?>(null) }
 
     val trip = summary.trip
+    val displayTruck = remember(trip.truckId, summary.truckName, summary.truckPlate) {
+        if (summary.truckName.isNotBlank() || summary.truckPlate.isNotBlank()) {
+            TruckEntity(
+                id = trip.truckId,
+                name = summary.truckName,
+                plate = summary.truckPlate,
+                brand = "",
+                year = 0,
+                currentOdometerKm = 0L
+            )
+        } else {
+            null
+        }
+    }
     val profitColor = if (summary.netProfit >= 0.0) FrotaTheme.extra.profit else FrotaTheme.extra.loss
 
     val (badgeBg, badgeFg) = when (trip.status) {
@@ -141,7 +167,7 @@ fun TripDetailSheet(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    StatusBadge(text = trip.status.label, textColor = badgeFg, backgroundColor = badgeBg)
+                    StatusBadge(text = AppLocale.tripStatusLabel(trip.status, lang), textColor = badgeFg, backgroundColor = badgeBg)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "${trip.origin} → ${trip.destination}",
@@ -164,12 +190,12 @@ fun TripDetailSheet(
                 if (!isDriverMode) {
                     Row {
                         IconButton(onClick = onEdit, modifier = Modifier.testTag("edit_trip_detail_btn")) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Editar viagem")
+                            Icon(Icons.Rounded.Edit, contentDescription = tr("Editar viagem", "Edit trip", "Editar viaje"))
                         }
                         IconButton(onClick = onDelete, modifier = Modifier.testTag("delete_trip_detail_btn")) {
                             Icon(
                                 Icons.Rounded.DeleteOutline,
-                                contentDescription = "Excluir viagem",
+                                contentDescription = tr("Excluir viagem", "Delete trip", "Eliminar viaje"),
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
@@ -193,7 +219,7 @@ fun TripDetailSheet(
                     ) {
                         Column {
                             Text(
-                                "LUCRO LÍQUIDO DA VIAGEM",
+                                tr("LUCRO LÍQUIDO DA VIAGEM", "NET TRIP PROFIT", "GANANCIA NETA DEL VIAJE"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondary.copy(alpha = 0.7f)
                             )
@@ -225,7 +251,7 @@ fun TripDetailSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                if (summary.totalFreightsCount > 1) "Fretes (${summary.totalFreightsCount})" else "Frete",
+                                if (summary.totalFreightsCount > 1) tr("Fretes (${summary.totalFreightsCount})", "Freights (${summary.totalFreightsCount})", "Fletes (${summary.totalFreightsCount})") else tr("Frete", "Freight", "Flete"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondary.copy(alpha = 0.65f)
                             )
@@ -243,7 +269,7 @@ fun TripDetailSheet(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                "Despesas",
+                                tr("Despesas", "Expenses", "Gastos"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondary.copy(alpha = 0.65f)
                             )
@@ -261,7 +287,7 @@ fun TripDetailSheet(
                             horizontalAlignment = Alignment.End
                         ) {
                             Text(
-                                "Manutenção",
+                                tr("Manutenção", "Maintenance", "Mantenimiento"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondary.copy(alpha = 0.65f)
                             )
@@ -278,39 +304,41 @@ fun TripDetailSheet(
                 }
             }
 
-            // Direct Trip Actions Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onAddExpense,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("trip_hub_add_expense_btn")
+            // Direct Trip Actions Row (hidden on completed trips)
+            if (trip.status != TripStatus.CONCLUIDA) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.LocalGasStation, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Despesa", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(
-                    onClick = onAddMaintenance,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("trip_hub_add_maintenance_btn")
-                ) {
-                    Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Manut.", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (!isDriverMode && trip.status == TripStatus.EM_ANDAMENTO) {
-                    Button(
-                        onClick = onComplete,
-                        colors = ButtonDefaults.buttonColors(containerColor = FrotaTheme.extra.profit),
+                    OutlinedButton(
+                        onClick = onAddExpense,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("complete_trip_from_detail_btn")
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("trip_hub_add_expense_btn")
                     ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.LocalGasStation, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Fechar", maxLines = 1)
+                        Text(tr("Despesa", "Expense", "Gasto"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = onAddMaintenance,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("trip_hub_add_maintenance_btn")
+                    ) {
+                        Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(tr("Manut.", "Maint.", "Mant."), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (!isDriverMode && trip.status == TripStatus.EM_ANDAMENTO) {
+                        Button(
+                            onClick = onComplete,
+                            colors = ButtonDefaults.buttonColors(containerColor = FrotaTheme.extra.profit),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("complete_trip_from_detail_btn")
+                        ) {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(tr("Fechar", "Close", "Cerrar"), maxLines = 1)
+                        }
                     }
                 }
             }
@@ -323,7 +351,7 @@ fun TripDetailSheet(
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
                     modifier = Modifier.testTag("trip_hub_tab_resumo")
                 ) {
-                    Text("Resumo", maxLines = 1)
+                    Text(tr("Resumo", "Summary", "Resumen"), maxLines = 1)
                 }
                 SegmentedButton(
                     selected = activeTab == 1,
@@ -331,7 +359,7 @@ fun TripDetailSheet(
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
                     modifier = Modifier.testTag("trip_hub_tab_despesas")
                 ) {
-                    Text("Desp (${operationalExpenses.size})", maxLines = 1)
+                    Text(tr("Desp (${operationalExpenses.size})", "Exp (${operationalExpenses.size})", "Gastos (${operationalExpenses.size})"), maxLines = 1)
                 }
                 SegmentedButton(
                     selected = activeTab == 2,
@@ -339,7 +367,7 @@ fun TripDetailSheet(
                     shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
                     modifier = Modifier.testTag("trip_hub_tab_manutencao")
                 ) {
-                    Text("Manut (${summary.maintenanceRecords.size})", maxLines = 1)
+                    Text(tr("Manut (${summary.maintenanceRecords.size})", "Maint (${summary.maintenanceRecords.size})", "Mant (${summary.maintenanceRecords.size})"), maxLines = 1)
                 }
             }
 
@@ -348,7 +376,7 @@ fun TripDetailSheet(
                     // Adiantamento e Saldo + Lembrete (Primary + Extra Freights)
                     TripPaymentPartitionsCard(
                         trip = trip,
-                        headerLabel = "Frete 1",
+                        headerLabel = tr("Frete 1", "Freight 1", "Flete 1"),
                         onToggleAdvance = onToggleAdvance,
                         onToggleBalance = onToggleBalance,
                         onEditPayment = onEditPayment,
@@ -379,36 +407,64 @@ fun TripDetailSheet(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Adicionar Mais Frete / Destino (Ida ou Volta)")
+                            Text(tr("Adicionar Mais Frete / Destino (Ida ou Volta)", "Add Freight / Destination (Outbound or Return)", "Agregar Flete / Destino (Ida o Vuelta)"))
                         }
                     }
 
                     // Resumo / Frete & KPIs
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MetricMiniTile(
-                            label = "Distância",
-                            value = if (summary.distanceKm > 0) formatKm(summary.distanceKm) else "Em aberto",
+                            label = tr("Distância", "Distance", "Distancia"),
+                            value = if (summary.distanceKm > 0) formatKm(summary.distanceKm) else tr("Em aberto", "Open", "Abierto"),
                             modifier = Modifier.weight(1f)
                         )
                         MetricMiniTile(
-                            label = "Receita / km",
+                            label = tr("Receita / km", "Revenue / km", "Ingreso / km"),
                             value = if (summary.distanceKm > 0) formatCurrency(summary.revenuePerKm) else "—",
                             valueColor = profitColor,
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (trip.status == TripStatus.CONCLUIDA && summary.fuelBreakdown.isNotEmpty()) {
                         MetricMiniTile(
-                            label = "Custo Total / km",
+                            label = tr("Custo Total / km", "Total Cost / km", "Costo Total / km"),
                             value = if (summary.distanceKm > 0) formatCurrency(summary.costPerKm) else "—",
                             valueColor = FrotaTheme.extra.loss,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        MetricMiniTile(
-                            label = "Consumo",
-                            value = if (summary.avgKmPerLiter > 0) "${"%.2f".format(summary.avgKmPerLiter)} km/L" else "—",
-                            modifier = Modifier.weight(1f)
-                        )
+                        summary.fuelBreakdown.forEach { fb ->
+                            val kmPerL = if (summary.distanceKm > 0L && fb.liters > 0.0) {
+                                summary.distanceKm.toDouble() / fb.liters
+                            } else {
+                                0.0
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                MetricMiniTile(
+                                    label = "${tr("Consumo", "Efficiency", "Consumo")} • ${fb.fuelType}",
+                                    value = if (kmPerL > 0.0) "${"%.2f".format(kmPerL).replace(".", ",")} km/L" else "—",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                MetricMiniTile(
+                                    label = "${tr("Total", "Total", "Total")} • ${fb.fuelType}",
+                                    value = if (fb.liters > 0.0) "${"%.2f".format(fb.liters).replace(".", ",")} L" else "—",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            MetricMiniTile(
+                                label = tr("Custo Total / km", "Total Cost / km", "Costo Total / km"),
+                                value = if (summary.distanceKm > 0) formatCurrency(summary.costPerKm) else "—",
+                                valueColor = FrotaTheme.extra.loss,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MetricMiniTile(
+                                label = tr("Consumo", "Efficiency", "Consumo"),
+                                value = if (summary.avgKmPerLiter > 0) "${"%.2f".format(summary.avgKmPerLiter).replace(".", ",")} km/L" else "—",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
 
                     Surface(
@@ -417,22 +473,22 @@ fun TripDetailSheet(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            InfoLine("Cliente", trip.clientName)
-                            InfoLine("Carga", "${trip.cargoType}${if (trip.cargoWeightTons > 0) " (${trip.cargoWeightTons} t)" else ""}")
-                            InfoLine("Saída", "${formatDate(trip.startDateMillis)} • ${formatKm(trip.odometerStartKm)}")
+                            InfoLine(tr("Cliente", "Client", "Cliente"), trip.clientName)
+                            InfoLine(tr("Carga", "Cargo", "Carga"), "${trip.cargoType}${if (trip.cargoWeightTons > 0) " (${trip.cargoWeightTons} t)" else ""}")
+                            InfoLine(tr("Saída", "Departure", "Salida"), "${formatDate(trip.startDateMillis)} • ${formatKm(trip.odometerStartKm)}")
                             if (trip.endDateMillis != null && trip.odometerEndKm != null) {
-                                InfoLine("Chegada", "${formatDate(trip.endDateMillis)} • ${formatKm(trip.odometerEndKm)}")
+                                InfoLine(tr("Chegada", "Arrival", "Llegada"), "${formatDate(trip.endDateMillis)} • ${formatKm(trip.odometerEndKm)}")
                             }
-                            InfoLine("Despesas totais", formatCurrency(summary.totalExpenses))
+                            InfoLine(tr("Despesas totais", "Total expenses", "Gastos totales"), formatCurrency(summary.totalExpenses))
                             if (trip.notes.isNotBlank()) {
-                                InfoLine("Obs.", trip.notes)
+                                InfoLine(tr("Obs.", "Notes", "Notas"), trip.notes)
                             }
                         }
                     }
 
                     // Breakdown by category bar list
                     if (summary.expensesByCategory.isNotEmpty()) {
-                        Text("Composição de Custos", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(tr("Composição de Custos", "Cost Breakdown", "Composición de Costos"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         summary.expensesByCategory.entries
                             .sortedByDescending { it.value }
                             .forEach { (cat, amt) ->
@@ -442,7 +498,7 @@ fun TripDetailSheet(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(cat.label, style = MaterialTheme.typography.bodySmall)
+                                        Text(AppLocale.expenseCategoryLabel(cat, lang), style = MaterialTheme.typography.bodySmall)
                                         Text(
                                             "${formatCurrency(amt)} (${(frac * 100).toInt()}%)",
                                             style = MaterialTheme.typography.labelSmall,
@@ -470,7 +526,7 @@ fun TripDetailSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Despesas desta Viagem",
+                            tr("Despesas desta Viagem", "Trip Expenses", "Gastos de este Viaje"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -484,8 +540,8 @@ fun TripDetailSheet(
 
                     if (operationalExpenses.isEmpty()) {
                         EmptyInlineNote(
-                            text = "Nenhuma despesa vinculada a esta viagem ainda.",
-                            actionLabel = "Lançar Despesa",
+                            text = tr("Nenhuma despesa vinculada a esta viagem ainda.", "No expenses linked to this trip yet.", "Ningún gasto vinculado a este viaje todavía."),
+                            actionLabel = tr("Lançar Despesa", "Add Expense", "Registrar Gasto"),
                             onAction = onAddExpense
                         )
                     } else {
@@ -494,6 +550,7 @@ fun TripDetailSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clickable { detailExpense = exp }
                                     .padding(vertical = 4.dp)
                                     .driverHighlightRow(exp.isDriverCreated),
                                 verticalAlignment = Alignment.CenterVertically
@@ -519,7 +576,7 @@ fun TripDetailSheet(
                                     }
                                     Text(exp.description, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                     Text(
-                                        "${exp.categoryDisplayLabel} • ${formatDate(exp.dateMillis)}${exp.liters?.let { " • ${"%.1f".format(it)} L" } ?: ""}",
+                                        "${exp.customCategoryLabel.trim().ifBlank { AppLocale.expenseCategoryLabel(exp.category, lang) }} • ${formatDate(exp.dateMillis)}${exp.liters?.let { " • ${"%.1f".format(it)} L" } ?: ""}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -534,13 +591,13 @@ fun TripDetailSheet(
                                     if (canMutateExp) {
                                         Row {
                                             IconButton(onClick = { onEditExpense(exp) }) {
-                                                Icon(Icons.Rounded.Edit, contentDescription = "Editar despesa", modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Rounded.Edit, contentDescription = tr("Editar despesa", "Edit expense", "Editar gasto"), modifier = Modifier.size(18.dp))
                                             }
                                             if (!isDriverMode) {
                                                 IconButton(onClick = { onDeleteExpense(exp) }) {
                                                     Icon(
                                                         Icons.Rounded.DeleteOutline,
-                                                        contentDescription = "Excluir despesa",
+                                                        contentDescription = tr("Excluir despesa", "Delete expense", "Eliminar gasto"),
                                                         tint = MaterialTheme.colorScheme.error,
                                                         modifier = Modifier.size(18.dp)
                                                     )
@@ -565,7 +622,7 @@ fun TripDetailSheet(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Nova Despesa")
+                            Text(tr("Nova Despesa", "New Expense", "Nuevo Gasto"))
                         }
                     }
                 }
@@ -577,7 +634,7 @@ fun TripDetailSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Serviços desta Viagem",
+                            tr("Serviços desta Viagem", "Trip Services", "Servicios de este Viaje"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -591,8 +648,8 @@ fun TripDetailSheet(
 
                     if (summary.maintenanceRecords.isEmpty()) {
                         EmptyInlineNote(
-                            text = "Nenhuma manutenção registrada nesta viagem.",
-                            actionLabel = "Registrar Serviço",
+                            text = tr("Nenhuma manutenção registrada nesta viagem.", "No maintenance recorded on this trip.", "Ningún mantenimiento registrado en este viaje."),
+                            actionLabel = tr("+Manutenção", "+Maintenance", "+Mantenimiento"),
                             onAction = onAddMaintenance
                         )
                     } else {
@@ -601,6 +658,7 @@ fun TripDetailSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clickable { detailMaintenance = rec }
                                     .padding(vertical = 4.dp)
                                     .driverHighlightRow(rec.isDriverCreated),
                                 verticalAlignment = Alignment.CenterVertically
@@ -643,7 +701,7 @@ fun TripDetailSheet(
                                             IconButton(onClick = { onEditMaintenance(rec) }) {
                                                 Icon(
                                                     Icons.Rounded.Edit,
-                                                    contentDescription = "Editar manutenção",
+                                                    contentDescription = tr("Editar manutenção", "Edit maintenance", "Editar mantenimiento"),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -652,7 +710,7 @@ fun TripDetailSheet(
                                                 IconButton(onClick = { onDeleteMaintenance(rec) }) {
                                                     Icon(
                                                         Icons.Rounded.DeleteOutline,
-                                                        contentDescription = "Excluir serviço",
+                                                        contentDescription = tr("Excluir serviço", "Delete service", "Eliminar servicio"),
                                                         tint = MaterialTheme.colorScheme.error,
                                                         modifier = Modifier.size(18.dp)
                                                     )
@@ -666,13 +724,24 @@ fun TripDetailSheet(
                             }
                             HorizontalDivider(color = FrotaTheme.extra.borderSubtle.copy(alpha = 0.5f))
                         }
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = onAddMaintenance,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("trip_detail_add_maintenance_button")
+                        ) {
+                            Text(tr("+Manutenção", "+Maintenance", "+Mantenimiento"))
+                        }
                     }
 
                     // Preventive plans for this trip's truck with 1-tap complete in trip
                     if (truckPlans.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Planos Preventivos do Caminhão",
+                            tr("Planos Preventivos do Caminhão", "Truck Preventive Plans", "Planes Preventivos del Camión"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -711,8 +780,8 @@ fun TripDetailSheet(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            if (st.remainingKm <= 0) "Venceu há ${formatKm(-st.remainingKm)}"
-                                            else "Faltam ${formatKm(st.remainingKm)}",
+                                            if (st.remainingKm <= 0) tr("Venceu há ${formatKm(-st.remainingKm)}", "Overdue by ${formatKm(-st.remainingKm)}", "Venció hace ${formatKm(-st.remainingKm)}")
+                                            else tr("Faltam ${formatKm(st.remainingKm)}", "${formatKm(st.remainingKm)} remaining", "Faltan ${formatKm(st.remainingKm)}"),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = barColor,
                                             fontWeight = FontWeight.Bold
@@ -723,7 +792,7 @@ fun TripDetailSheet(
                                                 shape = RoundedCornerShape(10.dp),
                                                 modifier = Modifier.height(48.dp)
                                             ) {
-                                                Text("Realizar na viagem")
+                                                Text(tr("Realizar na viagem", "Complete on trip", "Realizar en el viaje"))
                                             }
                                         }
                                     }
@@ -736,6 +805,30 @@ fun TripDetailSheet(
 
             Spacer(Modifier.height(10.dp))
         }
+    }
+
+    detailExpense?.let { exp ->
+        ExpenseDetailDialog(
+            expense = exp,
+            truck = displayTruck,
+            linkedTrip = trip,
+            closedNote = if (isDriverMode) closedTripCommissionNote(exp, mapOf(trip.id to trip), lang) else null,
+            canEdit = !isDriverMode || exp.isDriverCreated,
+            onDismiss = { detailExpense = null },
+            onEdit = { onEditExpense(exp) }
+        )
+    }
+
+    detailMaintenance?.let { rec ->
+        MaintenanceDetailDialog(
+            record = rec,
+            truck = displayTruck,
+            linkedTrip = trip,
+            showTripInfo = !isDriverMode,
+            canEdit = !isDriverMode || rec.isDriverCreated,
+            onDismiss = { detailMaintenance = null },
+            onEdit = { onEditMaintenance(rec) }
+        )
     }
 }
 

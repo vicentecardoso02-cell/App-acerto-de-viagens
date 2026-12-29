@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.CategoryBreakdown
 import com.example.data.model.FinancialPeriodPoint
 import com.example.data.model.TruckPerformance
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 
 @Composable
@@ -68,13 +69,13 @@ fun RevenueExpenseBarChart(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ChartLegendItem(color = profitColor, label = "Receita")
-            ChartLegendItem(color = lossColor, label = "Despesas")
+            ChartLegendItem(color = profitColor, label = tr("Receita", "Revenue", "Ingresos"))
+            ChartLegendItem(color = lossColor, label = tr("Despesas", "Expenses", "Gastos"))
         }
         Spacer(Modifier.height(12.dp))
 
         if (points.all { it.revenue == 0.0 && it.expenses == 0.0 }) {
-            ChartEmptyPlaceholder("Sem movimentação financeira neste período.")
+            ChartEmptyPlaceholder(tr("Sem movimentação financeira neste período.", "No financial activity in this period.", "Sin movimientos financieros en este período."))
             return@Column
         }
 
@@ -159,7 +160,7 @@ fun ProfitTrendAreaChart(
     }
 
     if (points.all { it.revenue == 0.0 && it.expenses == 0.0 }) {
-        ChartEmptyPlaceholder("Registre fretes ou despesas para acompanhar a evolução do lucro.")
+        ChartEmptyPlaceholder(tr("Registre fretes ou despesas para acompanhar a evolução do lucro.", "Log freights or expenses to track profit trends.", "Registra fletes o gastos para seguir la evolución de las ganancias."))
         return
     }
 
@@ -173,13 +174,13 @@ fun ProfitTrendAreaChart(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Máx: ${formatCompactCurrency(maxVal)}",
+                text = "${tr("Máx", "Max", "Máx")}: ${formatCompactCurrency(maxVal)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = profitColor
             )
             if (minVal < 0.0) {
                 Text(
-                    text = "Mín: ${formatCompactCurrency(minVal)}",
+                    text = "${tr("Mín", "Min", "Mín")}: ${formatCompactCurrency(minVal)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = lossColor
                 )
@@ -275,7 +276,7 @@ fun ExpenseDonutChart(
     modifier: Modifier = Modifier
 ) {
     if (breakdown.isEmpty() || totalExpenses <= 0.0) {
-        ChartEmptyPlaceholder("Nenhuma despesa registrada no período.")
+        ChartEmptyPlaceholder(tr("Nenhuma despesa registrada no período.", "No expenses recorded in this period.", "Ningún gasto registrado en el período."))
         return
     }
 
@@ -356,7 +357,7 @@ fun ExpenseDonutChart(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = item.category.label,
+                            text = com.example.ui.i18n.AppLocale.expenseCategoryLabel(item.category, com.example.ui.i18n.LocalAppLanguage.current),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -382,7 +383,7 @@ fun TruckComparisonBars(
     modifier: Modifier = Modifier
 ) {
     if (performances.isEmpty()) {
-        ChartEmptyPlaceholder("Cadastre caminhões para comparar rentabilidade.")
+        ChartEmptyPlaceholder(tr("Cadastre caminhões para comparar rentabilidade.", "Register trucks to compare profitability.", "Registra camiones para comparar rentabilidad."))
         return
     }
     val maxAbs = performances.maxOfOrNull { kotlin.math.abs(it.netProfit) }?.coerceAtLeast(1.0) ?: 1.0
@@ -443,7 +444,7 @@ fun TruckComparisonBars(
                 Spacer(Modifier.height(3.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "${perf.tripCount} viagens",
+                        text = tr("${perf.tripCount} viagens", "${perf.tripCount} trips", "${perf.tripCount} viajes"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

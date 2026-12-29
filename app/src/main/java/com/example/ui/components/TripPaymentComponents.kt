@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -56,16 +57,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.local.AppLanguage
 import com.example.data.local.FreightDirection
 import com.example.data.local.TripEntity
 import com.example.data.local.TripFreightEntity
 import com.example.data.model.DateHelpers
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -83,20 +91,21 @@ private data class BalanceReminderInfo(
 private fun resolveBalanceReminder(
     balanceAmount: Double,
     balanceReceived: Boolean,
-    balanceDueDateMillis: Long?
+    balanceDueDateMillis: Long?,
+    lang: AppLanguage
 ): BalanceReminderInfo {
     if (balanceReceived || balanceAmount <= 0.0) {
         return BalanceReminderInfo(
             tone = BalanceReminderTone.SETTLED,
-            title = "Saldo quitado",
-            subtitle = "Valor total do frete já recebido"
+            title = AppLocale.tr(lang, "Saldo quitado", "Balance settled", "Saldo liquidado"),
+            subtitle = AppLocale.tr(lang, "Valor total do frete já recebido", "Total freight amount received", "Monto total del flete recibido")
         )
     }
     val dueMillis = balanceDueDateMillis
         ?: return BalanceReminderInfo(
             tone = BalanceReminderTone.UNSET,
-            title = "Lembrete do saldo sem data",
-            subtitle = "Toque para definir previsão de pagamento do saldo"
+            title = AppLocale.tr(lang, "Lembrete do saldo sem data", "Balance reminder has no date", "Recordatorio de saldo sin fecha"),
+            subtitle = AppLocale.tr(lang, "Toque para definir previsão de pagamento do saldo", "Tap to set balance payment date", "Toque para definir fecha de pago del saldo")
         )
 
     val todayCal = Calendar.getInstance().apply {
@@ -118,23 +127,28 @@ private fun resolveBalanceReminder(
     return when {
         diffDays < 0 -> BalanceReminderInfo(
             tone = BalanceReminderTone.OVERDUE,
-            title = "Saldo atrasado há ${-diffDays} dia${if (-diffDays == 1L) "" else "s"}",
-            subtitle = "Previsto para $dateLabel • ${formatCurrency(balanceAmount)}"
+            title = AppLocale.tr(
+                lang,
+                "Saldo atrasado há ${-diffDays} dia${if (-diffDays == 1L) "" else "s"}",
+                "Balance overdue by ${-diffDays} day${if (-diffDays == 1L) "" else "s"}",
+                "Saldo vencido hace ${-diffDays} día${if (-diffDays == 1L) "" else "s"}"
+            ),
+            subtitle = AppLocale.tr(lang, "Previsto para $dateLabel • ${formatCurrency(balanceAmount)}", "Due $dateLabel • ${formatCurrency(balanceAmount)}", "Previsto $dateLabel • ${formatCurrency(balanceAmount)}")
         )
         diffDays == 0L -> BalanceReminderInfo(
             tone = BalanceReminderTone.DUE_TODAY,
-            title = "Recebimento do saldo hoje!",
-            subtitle = "Data: $dateLabel • ${formatCurrency(balanceAmount)}"
+            title = AppLocale.tr(lang, "Recebimento do saldo hoje!", "Balance due today!", "¡Saldo vence hoy!"),
+            subtitle = AppLocale.tr(lang, "Data: $dateLabel • ${formatCurrency(balanceAmount)}", "Date: $dateLabel • ${formatCurrency(balanceAmount)}", "Fecha: $dateLabel • ${formatCurrency(balanceAmount)}")
         )
         diffDays <= 3L -> BalanceReminderInfo(
             tone = BalanceReminderTone.DUE_TODAY,
-            title = "Saldo em $diffDays dia${if (diffDays == 1L) "" else "s"}",
-            subtitle = "Lembrete: $dateLabel • ${formatCurrency(balanceAmount)}"
+            title = AppLocale.tr(lang, "Saldo em $diffDays dia${if (diffDays == 1L) "" else "s"}", "Balance due in $diffDays day${if (diffDays == 1L) "" else "s"}", "Saldo en $diffDays día${if (diffDays == 1L) "" else "s"}"),
+            subtitle = AppLocale.tr(lang, "Lembrete: $dateLabel • ${formatCurrency(balanceAmount)}", "Reminder: $dateLabel • ${formatCurrency(balanceAmount)}", "Aviso: $dateLabel • ${formatCurrency(balanceAmount)}")
         )
         else -> BalanceReminderInfo(
             tone = BalanceReminderTone.UPCOMING,
-            title = "Lembrete em $diffDays dias",
-            subtitle = "Previsto para $dateLabel • ${formatCurrency(balanceAmount)}"
+            title = AppLocale.tr(lang, "Lembrete em $diffDays dias", "Reminder in $diffDays days", "Aviso en $diffDays días"),
+            subtitle = AppLocale.tr(lang, "Previsto para $dateLabel • ${formatCurrency(balanceAmount)}", "Due $dateLabel • ${formatCurrency(balanceAmount)}", "Previsto $dateLabel • ${formatCurrency(balanceAmount)}")
         )
     }
 }
@@ -169,14 +183,15 @@ fun FreightDirectionBadge(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
+                val dirLabel = AppLocale.freightDirectionLabel(direction, LocalAppLanguage.current)
                 Icon(
                     imageVector = icon,
-                    contentDescription = direction.label,
+                    contentDescription = dirLabel,
                     tint = fg,
                     modifier = Modifier.size(13.dp)
                 )
                 Text(
-                    text = direction.label.uppercase(),
+                    text = dirLabel.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = fg,
@@ -215,7 +230,7 @@ fun TripPaymentPartitionsCard(
     onEditPayment: () -> Unit,
     onEditFreight: (() -> Unit)? = null,
     onToggleDirection: (() -> Unit)? = null,
-    headerLabel: String = "Frete Principal",
+    headerLabel: String = tr("Frete Principal", "Main Freight", "Flete Principal"),
     readOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -264,7 +279,7 @@ fun ExtraFreightPaymentPartitionsCard(
 ) {
     FreightPaymentPartitionCardContent(
         tagPrefix = "extra_freight_${freight.id}",
-        headerLabel = "Frete $indexNumber",
+        headerLabel = tr("Frete $indexNumber", "Freight $indexNumber", "Flete $indexNumber"),
         routeText = "${freight.origin} → ${freight.destination}",
         direction = freight.direction,
         freightValue = freight.freightValue,
@@ -318,10 +333,11 @@ private fun FreightPaymentPartitionCardContent(
     readOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     val advPct = if (freightValue > 0.0) ((advanceAmount / freightValue) * 100).toInt() else 0
     val balPct = (100 - advPct).coerceIn(0, 100)
-    val reminder = remember(balanceAmount, balanceReceived, balanceDueDateMillis) {
-        resolveBalanceReminder(balanceAmount, balanceReceived, balanceDueDateMillis)
+    val reminder = remember(balanceAmount, balanceReceived, balanceDueDateMillis, lang) {
+        resolveBalanceReminder(balanceAmount, balanceReceived, balanceDueDateMillis, lang)
     }
 
     val (remBg, remFg, remIcon) = when (reminder.tone) {
@@ -401,7 +417,7 @@ private fun FreightPaymentPartitionCardContent(
                         ) {
                             Icon(
                                 Icons.Rounded.Edit,
-                                contentDescription = "Editar frete",
+                                contentDescription = tr("Editar frete", "Edit freight", "Editar flete"),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -412,7 +428,7 @@ private fun FreightPaymentPartitionCardContent(
                             ) {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Remover frete",
+                                    contentDescription = tr("Remover frete", "Remove freight", "Quitar flete"),
                                     tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -439,7 +455,11 @@ private fun FreightPaymentPartitionCardContent(
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
-                        text = "Recebido ${formatCurrency(totalReceivedAmount)} de ${formatCurrency(freightValue)}",
+                        text = tr(
+                            "Recebido ${formatCurrency(totalReceivedAmount)} de ${formatCurrency(freightValue)}",
+                            "Received ${formatCurrency(totalReceivedAmount)} of ${formatCurrency(freightValue)}",
+                            "Recibido ${formatCurrency(totalReceivedAmount)} de ${formatCurrency(freightValue)}"
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -471,20 +491,20 @@ private fun FreightPaymentPartitionCardContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 PaymentPartitionTile(
-                    title = "Adiantamento ($advPct%)",
+                    title = tr("Adiantamento ($advPct%)", "Advance ($advPct%)", "Anticipo ($advPct%)"),
                     amount = formatCurrency(advanceAmount),
                     isReceived = advanceReceived,
-                    pendingLabel = if (advanceAmount <= 0.0) "Não definido" else "Pendente",
+                    pendingLabel = if (advanceAmount <= 0.0) tr("Não definido", "Not set", "No definido") else tr("Pendente", "Pending", "Pendiente"),
                     onToggle = onToggleAdvance,
                     enabled = !readOnly && advanceAmount > 0.0,
                     testTag = "toggle_advance_$tagPrefix",
                     modifier = Modifier.weight(1f)
                 )
                 PaymentPartitionTile(
-                    title = "Saldo ($balPct%)",
+                    title = tr("Saldo ($balPct%)", "Balance ($balPct%)", "Saldo ($balPct%)"),
                     amount = formatCurrency(balanceAmount),
                     isReceived = balanceReceived || balanceAmount <= 0.0,
-                    pendingLabel = "A receber",
+                    pendingLabel = tr("A receber", "Receivable", "Por cobrar"),
                     onToggle = onToggleBalance,
                     enabled = !readOnly && balanceAmount > 0.0,
                     testTag = "toggle_balance_$tagPrefix",
@@ -549,7 +569,7 @@ private fun FreightPaymentPartitionCardContent(
                     }
                     if (!balanceReceived && balanceAmount > 0.0) {
                         Text(
-                            text = "Lembrete",
+                            text = tr("Lembrete", "Reminder", "Aviso"),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = remFg,
@@ -613,7 +633,7 @@ private fun PaymentPartitionTile(
                 modifier = Modifier.size(16.dp)
             )
             Text(
-                text = if (isReceived) "Recebido" else pendingLabel,
+                text = if (isReceived) tr("Recebido", "Received", "Recibido") else pendingLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = statusColor,
                 fontWeight = FontWeight.Bold,
@@ -637,7 +657,7 @@ fun TripPaymentSheet(
     ) -> Unit
 ) {
     PaymentFormSheet(
-        routeSubtitle = "${trip.origin} → ${trip.destination} (${trip.direction.label})",
+        routeSubtitle = "${trip.origin} → ${trip.destination} (${com.example.ui.i18n.AppLocale.freightDirectionLabel(trip.direction, com.example.ui.i18n.LocalAppLanguage.current)})",
         freightValue = trip.freightValue,
         initialAdvanceAmount = trip.advanceAmount,
         initialAdvanceReceived = trip.advanceReceived,
@@ -663,7 +683,7 @@ fun ExtraFreightPaymentSheet(
     ) -> Unit
 ) {
     PaymentFormSheet(
-        routeSubtitle = "${freight.origin} → ${freight.destination} (${freight.direction.label})",
+        routeSubtitle = "${freight.origin} → ${freight.destination} (${com.example.ui.i18n.AppLocale.freightDirectionLabel(freight.direction, com.example.ui.i18n.LocalAppLanguage.current)})",
         freightValue = freight.freightValue,
         initialAdvanceAmount = freight.advanceAmount,
         initialAdvanceReceived = freight.advanceReceived,
@@ -694,6 +714,8 @@ private fun PaymentFormSheet(
         balanceReminderNote: String
     ) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var advanceText by remember {
         mutableStateOf(
@@ -724,17 +746,17 @@ private fun PaymentFormSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Adiantamento e Lembrete do Saldo",
+                text = tr("Adiantamento e Lembrete do Saldo", "Advance & Balance Reminder", "Anticipo y Recordatorio de Saldo"),
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
-                text = "$routeSubtitle • Frete: ${formatCurrency(freightValue)}",
+                text = "$routeSubtitle • ${tr("Frete", "Freight", "Flete")}: ${formatCurrency(freightValue)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
             )
 
-            Text("Percentual Rápido do Adiantamento", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Percentual Rápido do Adiantamento", "Quick Advance Percentage", "Porcentaje Rápido del Anticipo"), style = MaterialTheme.typography.labelLarge)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -755,10 +777,17 @@ private fun PaymentFormSheet(
             OutlinedTextField(
                 value = advanceText,
                 onValueChange = { advanceText = it; errorMsg = null },
-                label = { Text("Valor do Adiantamento (R$)") },
+                label = { Text(tr("Valor do Adiantamento (R$)", "Advance Amount ($)", "Monto del Anticipo ($)")) },
                 placeholder = { Text("0,00") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = if (!balanceReceived && computedBalance > 0.0) ImeAction.Next else ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Next) },
+                    onDone = { focusManager.clearFocus() }
+                ),
                 modifier = Modifier.fillMaxWidth().testTag("payment_advance_input")
             )
 
@@ -773,7 +802,7 @@ private fun PaymentFormSheet(
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Saldo restante", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Saldo restante", "Remaining balance", "Saldo restante"), style = MaterialTheme.typography.bodyMedium)
                     Text(
                         formatCurrency(computedBalance),
                         style = MaterialTheme.typography.titleMedium,
@@ -785,34 +814,39 @@ private fun PaymentFormSheet(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = advanceReceived, onCheckedChange = { advanceReceived = it })
-                Text("Adiantamento já recebido", style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Adiantamento já recebido", "Advance already received", "Anticipo ya recibido"), style = MaterialTheme.typography.bodyMedium)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = balanceReceived, onCheckedChange = { balanceReceived = it })
-                Text("Saldo já recebido (frete quitado)", style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Saldo já recebido (frete quitado)", "Balance received (freight settled)", "Saldo ya recibido (flete liquidado)"), style = MaterialTheme.typography.bodyMedium)
             }
 
             if (!balanceReceived && computedBalance > 0.0) {
-                Text("Lembrete de Recebimento do Saldo", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Lembrete de Recebimento do Saldo", "Balance Payment Reminder", "Recordatorio de Cobro del Saldo"), style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     DateSelectorField(
-                        label = if (dueDateMillis == null) "Definir data do lembrete" else "Lembrete do Saldo",
+                        label = if (dueDateMillis == null) tr("Definir data do lembrete", "Set reminder date", "Definir fecha del aviso") else tr("Lembrete do Saldo", "Balance Reminder", "Aviso de Saldo"),
                         dateMillis = dueDateMillis ?: DateHelpers.todayNoonMillis(),
                         onDateSelected = { dueDateMillis = it },
                         modifier = Modifier.weight(1f)
                     )
                     if (dueDateMillis != null) {
                         IconButton(onClick = { dueDateMillis = null }) {
-                            Icon(Icons.Rounded.Clear, contentDescription = "Limpar data do lembrete")
+                            Icon(Icons.Rounded.Clear, contentDescription = tr("Limpar data do lembrete", "Clear reminder date", "Limpiar fecha del aviso"))
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0 to "Hoje", 3 to "+3 dias", 7 to "+7 dias", 15 to "+15 dias").forEach { (days, label) ->
+                    listOf(
+                        0 to tr("Hoje", "Today", "Hoy"),
+                        3 to tr("+3 dias", "+3 days", "+3 días"),
+                        7 to tr("+7 dias", "+7 days", "+7 días"),
+                        15 to tr("+15 dias", "+15 days", "+15 días")
+                    ).forEach { (days, label) ->
                         FilterChip(
                             selected = false,
                             onClick = {
@@ -832,10 +866,11 @@ private fun PaymentFormSheet(
                 OutlinedTextField(
                     value = reminderNote,
                     onValueChange = { reminderNote = it },
-                    label = { Text("Observação do lembrete (opcional)") },
-                    placeholder = { Text("Ex: Pagar após envio do canhoto") },
+                    label = { Text(tr("Observação do lembrete (opcional)", "Reminder note (optional)", "Nota del aviso (opcional)")) },
+                    placeholder = { Text(tr("Ex: Pagar após envio do canhoto", "E.g.: Pay after delivery receipt", "Ej: Pagar tras enviar comprobante")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().testTag("payment_reminder_note_input")
                 )
             }
@@ -853,21 +888,21 @@ private fun PaymentFormSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
                         val rawAdv = if (advanceText.isBlank()) 0.0 else parseDecimalInput(advanceText)
                         when {
-                            rawAdv == null || rawAdv < 0.0 -> errorMsg = "Informe um valor de adiantamento válido."
-                            rawAdv > freightValue -> errorMsg = "O adiantamento não pode ser maior que o valor do frete."
+                            rawAdv == null || rawAdv < 0.0 -> errorMsg = AppLocale.tr(lang, "Informe um valor de adiantamento válido.", "Enter a valid advance amount.", "Ingrese un monto de anticipo válido.")
+                            rawAdv > freightValue -> errorMsg = AppLocale.tr(lang, "O adiantamento não pode ser maior que o valor do frete.", "Advance cannot exceed freight value.", "El anticipo no puede superar el valor del flete.")
                             else -> onSave(rawAdv, advanceReceived, balanceReceived, dueDateMillis, reminderNote)
                         }
                     },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.3f).height(48.dp).testTag("save_payment_button")
                 ) {
-                    Text("Salvar")
+                    Text(tr("Salvar", "Save", "Guardar"))
                 }
             }
         }

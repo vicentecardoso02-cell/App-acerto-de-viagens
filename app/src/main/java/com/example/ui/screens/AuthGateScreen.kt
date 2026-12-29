@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.cloud.GoogleCloudSignInButton
 import com.example.data.local.AccountMode
+import com.example.ui.i18n.tr
 import com.example.ui.theme.BarlowCondensed
 import com.google.firebase.auth.FirebaseUser
 
@@ -171,7 +172,11 @@ fun AuthGateScreen(
                 color = MaterialTheme.colorScheme.onPrimary
             )
             Text(
-                text = "Gestão de fretes, abastecimentos e frota",
+                text = tr(
+                    "Gestão de fretes, abastecimentos e frota",
+                    "Freight, fuel and fleet management",
+                    "Gestión de fletes, combustible y flota"
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
                 textAlign = TextAlign.Center
@@ -193,7 +198,7 @@ fun AuthGateScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        text = "Selecione seu perfil",
+                        text = tr("Selecione seu perfil", "Select your profile", "Selecciona tu perfil"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -204,7 +209,7 @@ fun AuthGateScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AuthRoleChip(
-                            label = "Empresa",
+                            label = tr("Empresa", "Company", "Empresa"),
                             icon = Icons.Rounded.Business,
                             selected = selectedMode == AccountMode.COMPANY,
                             onClick = {
@@ -217,7 +222,7 @@ fun AuthGateScreen(
                                 .testTag("auth_role_company")
                         )
                         AuthRoleChip(
-                            label = "Caminhoneiro",
+                            label = tr("Caminhoneiro", "Trucker", "Camionero"),
                             icon = Icons.Rounded.LocalShipping,
                             selected = selectedMode == AccountMode.TRUCKER,
                             onClick = {
@@ -230,7 +235,7 @@ fun AuthGateScreen(
                                 .testTag("auth_role_trucker")
                         )
                         AuthRoleChip(
-                            label = "Motorista",
+                            label = tr("Motorista", "Driver", "Conductor"),
                             icon = Icons.Rounded.Badge,
                             selected = selectedMode == AccountMode.DRIVER,
                             onClick = {
@@ -246,12 +251,21 @@ fun AuthGateScreen(
                     }
 
                     val roleDescription = when (selectedMode) {
-                        AccountMode.COMPANY ->
-                            "Cadastre vários caminhões, crie login e senha para cada motorista e compartilhe o acesso pela nuvem."
-                        AccountMode.TRUCKER ->
-                            "Autônomo: cadastre 1 caminhão e controle suas viagens, abastecimentos e despesas."
-                        AccountMode.DRIVER ->
-                            "Entre apenas com o login e a senha disponibilizados pela empresa. O veículo já aparecerá cadastrado."
+                        AccountMode.COMPANY -> tr(
+                            "Cadastre vários caminhões, crie login e senha para cada motorista e compartilhe o acesso pela nuvem.",
+                            "Register multiple trucks, create login and password for each driver, and share access via cloud.",
+                            "Registra varios camiones, crea acceso para cada conductor y comparte por la nube."
+                        )
+                        AccountMode.TRUCKER -> tr(
+                            "Autônomo: cadastre 1 caminhão e controle suas viagens, abastecimentos e despesas.",
+                            "Owner-operator: register 1 truck and track your trips, fueling, and expenses.",
+                            "Autónomo: registra 1 camión y controla tus viajes, combustible y gastos."
+                        )
+                        AccountMode.DRIVER -> tr(
+                            "Entre apenas com o login e a senha disponibilizados pela empresa. O veículo já aparecerá cadastrado.",
+                            "Sign in only with the login and password provided by the company. Your vehicle will appear automatically.",
+                            "Ingresa solo con el usuario y contraseña dados por la empresa. Tu vehículo aparecerá listo."
+                        )
                         AccountMode.UNSET -> ""
                     }
                     Surface(
@@ -282,7 +296,7 @@ fun AuthGateScreen(
                                     localError = null
                                     onClearMessages()
                                 },
-                                text = { Text("Entrar", fontWeight = FontWeight.SemiBold) },
+                                text = { Text(tr("Entrar", "Sign In", "Entrar"), fontWeight = FontWeight.SemiBold) },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("auth_tab_login")
@@ -294,7 +308,7 @@ fun AuthGateScreen(
                                     localError = null
                                     onClearMessages()
                                 },
-                                text = { Text("Cadastrar", fontWeight = FontWeight.SemiBold) },
+                                text = { Text(tr("Cadastrar", "Register", "Registrar"), fontWeight = FontWeight.SemiBold) },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("auth_tab_register")
@@ -308,7 +322,13 @@ fun AuthGateScreen(
                                 value = displayName,
                                 onValueChange = { displayName = it },
                                 label = {
-                                    Text(if (selectedMode == AccountMode.COMPANY) "Nome do responsável" else "Seu nome")
+                                    Text(
+                                        if (selectedMode == AccountMode.COMPANY) {
+                                            tr("Nome do responsável", "Manager name", "Nombre del responsable")
+                                        } else {
+                                            tr("Seu nome", "Your name", "Tu nombre")
+                                        }
+                                    )
                                 },
                                 leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
                                 singleLine = true,
@@ -322,7 +342,7 @@ fun AuthGateScreen(
                                 OutlinedTextField(
                                     value = companyName,
                                     onValueChange = { companyName = it },
-                                    label = { Text("Nome da empresa / transportadora") },
+                                    label = { Text(tr("Nome da empresa / transportadora", "Company / carrier name", "Nombre de empresa / transportista")) },
                                     leadingIcon = { Icon(Icons.Rounded.Business, contentDescription = null) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -344,8 +364,11 @@ fun AuthGateScreen(
                         },
                         label = {
                             Text(
-                                if (selectedMode == AccountMode.DRIVER) "Login fornecido pela empresa"
-                                else "Login"
+                                if (selectedMode == AccountMode.DRIVER) {
+                                    tr("Login fornecido pela empresa", "Login provided by company", "Usuario dado por la empresa")
+                                } else {
+                                    tr("Login", "Login", "Usuario")
+                                }
                             )
                         },
                         leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
@@ -364,13 +387,17 @@ fun AuthGateScreen(
                             localError = null
                             onClearMessages()
                         },
-                        label = { Text("Senha") },
+                        label = { Text(tr("Senha", "Password", "Contraseña")) },
                         leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                    contentDescription = if (passwordVisible) "Ocultar senha" else "Mostrar senha"
+                                    contentDescription = if (passwordVisible) {
+                                        tr("Ocultar senha", "Hide password", "Ocultar contraseña")
+                                    } else {
+                                        tr("Mostrar senha", "Show password", "Mostrar contraseña")
+                                    }
                                 )
                             }
                         },
@@ -397,7 +424,7 @@ fun AuthGateScreen(
                                 localError = null
                                 onClearMessages()
                             },
-                            label = { Text("Confirmar senha") },
+                            label = { Text(tr("Confirmar senha", "Confirm password", "Confirmar contraseña")) },
                             leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
                             singleLine = true,
                             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -443,17 +470,19 @@ fun AuthGateScreen(
                         }
                     }
 
+                    val emptyCredsErr = tr("Informe login e senha para continuar.", "Enter login and password to continue.", "Ingresa usuario y contraseña para continuar.")
+                    val mismatchPassErr = tr("As senhas não conferem.", "Passwords do not match.", "Las contraseñas no coinciden.")
                     Button(
                         onClick = {
                             val cleanLogin = login.trim()
                             val cleanPass = password.trim()
                             if (cleanLogin.isBlank() || cleanPass.isBlank()) {
-                                localError = "Informe login e senha para continuar."
+                                localError = emptyCredsErr
                                 return@Button
                             }
                             if (effectiveTab == 1 && selectedMode != AccountMode.DRIVER) {
                                 if (cleanPass != confirmPassword.trim()) {
-                                    localError = "As senhas não conferem."
+                                    localError = mismatchPassErr
                                     return@Button
                                 }
                                 onRegisterSubmit(
@@ -484,7 +513,7 @@ fun AuthGateScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text("Verificando...")
+                            Text(tr("Verificando...", "Checking...", "Verificando..."))
                         } else {
                             Icon(
                                 imageVector = if (effectiveTab == 1 && selectedMode != AccountMode.DRIVER) {
@@ -498,9 +527,9 @@ fun AuthGateScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = if (effectiveTab == 1 && selectedMode != AccountMode.DRIVER) {
-                                    "Criar Conta e Entrar"
+                                    tr("Criar Conta e Entrar", "Create Account & Sign In", "Crear Cuenta y Entrar")
                                 } else {
-                                    "Entrar"
+                                    tr("Entrar", "Sign In", "Entrar")
                                 },
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
@@ -525,9 +554,9 @@ fun AuthGateScreen(
                         )
                         Text(
                             text = if (selectedMode == AccountMode.DRIVER) {
-                                "Conectar e-mail para sincronizar veículo"
+                                tr("Conectar e-mail para sincronizar veículo", "Connect email to sync vehicle", "Conectar correo para sincronizar vehículo")
                             } else {
-                                "Conectar e-mail para nuvem (opcional)"
+                                tr("Conectar e-mail para nuvem (opcional)", "Connect email for cloud (optional)", "Conectar correo para la nube (opcional)")
                             },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,

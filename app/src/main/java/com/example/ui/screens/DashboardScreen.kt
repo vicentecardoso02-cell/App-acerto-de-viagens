@@ -84,18 +84,24 @@ import com.example.notifications.ReminderAlertHelper
 import com.example.ui.components.CompanyLockedCue
 import com.example.ui.components.DriverEntryBadge
 import com.example.ui.components.EmptyStatePanel
+import com.example.ui.components.ExpenseDetailDialog
 import com.example.ui.components.ExtraFreightPaymentPartitionsCard
 import com.example.ui.components.FrotaCard
+import com.example.ui.components.MaintenanceDetailDialog
 import com.example.ui.components.PlateTag
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TripPaymentPartitionsCard
 import com.example.ui.components.categoryColor
 import com.example.ui.components.categoryIcon
+import com.example.ui.components.closedTripCommissionNote
 import com.example.ui.components.driverHighlightRow
 import com.example.ui.components.formatCurrency
 import com.example.ui.components.formatDate
 import com.example.ui.components.formatKm
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 import com.example.ui.viewmodel.FleetUiState
 
@@ -133,6 +139,12 @@ fun DashboardScreen(
     isDriverMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
+    val truckMap = remember(state.trucks) { state.trucks.associateBy { it.id } }
+    val tripById = remember(state.allTrips) { state.allTrips.associateBy { it.id } }
+    val tripSummaryById = remember(state.tripSummaries) { state.tripSummaries.associateBy { it.trip.id } }
+    var detailExpense by remember { mutableStateOf<ExpenseEntity?>(null) }
+    var detailMaintenance by remember { mutableStateOf<MaintenanceRecordEntity?>(null) }
     val activeTrips = state.tripSummaries.filter { it.trip.status == TripStatus.EM_ANDAMENTO }
     val primaryActiveTrip = activeTrips.firstOrNull()
     var expandedTripId by remember { mutableStateOf<Int?>(null) }
@@ -161,20 +173,24 @@ fun DashboardScreen(
             item {
                 EmptyStatePanel(
                     title = if (isDriverMode) {
-                        com.example.ui.i18n.tr("Aguardando veículo da empresa", "Waiting for company vehicle", "Esperando vehículo de la empresa")
+                        tr("Aguardando veículo da empresa", "Waiting for company vehicle", "Esperando vehículo de la empresa")
                     } else {
-                        "Sua operação começa pelo caminhão"
+                        tr("Sua operação começa pelo caminhão", "Your operation starts with the truck", "Tu operación comienza con el camión")
                     },
                     description = if (isDriverMode) {
-                        com.example.ui.i18n.tr(
+                        tr(
                             "A empresa ainda não vinculou um veículo ao seu login neste dispositivo. Sincronize na nuvem em Configurações.",
                             "The company has not linked a vehicle to your login yet. Sync from cloud in Settings.",
                             "La empresa aún no vinculó un vehículo a tu acceso. Sincroniza en Ajustes."
                         )
                     } else {
-                        "Cadastre seus veículos com odômetro atual para controlar fretes, despesas, manutenções e relatórios financeiros."
+                        tr(
+                            "Cadastre seus veículos com odômetro atual para controlar fretes, despesas, manutenções e relatórios financeiros.",
+                            "Register your vehicles with current odometer to track freights, expenses, maintenance, and financial reports.",
+                            "Registra tus vehículos con odómetro actual para controlar fletes, gastos, mantenimientos e informes financieros."
+                        )
                     },
-                    buttonLabel = if (isDriverMode) null else "Cadastrar Primeiro Caminhão",
+                    buttonLabel = if (isDriverMode) null else tr("Cadastrar Primeiro Caminhão", "Register First Truck", "Registrar Primer Camión"),
                     onButtonClick = if (isDriverMode) null else onAddTruck,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
@@ -339,7 +355,7 @@ fun DashboardScreen(
             if (driverFuelings.isNotEmpty()) {
                 item(key = "driver_fuelings_header") {
                     SectionHeader(
-                        title = "Abastecimentos (${driverFuelings.size})",
+                        title = tr("Abastecimentos (${driverFuelings.size})", "Fueling (${driverFuelings.size})", "Combustible (${driverFuelings.size})"),
                         subtitle = formatCurrency(driverFuelings.sumOf { it.amount }),
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
@@ -356,6 +372,7 @@ fun DashboardScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable { detailExpense = exp }
                                         .driverHighlightRow(exp.isDriverCreated),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -368,7 +385,7 @@ fun DashboardScreen(
                                     ) {
                                         Icon(
                                             imageVector = categoryIcon(exp.category),
-                                            contentDescription = exp.categoryDisplayLabel,
+                                            contentDescription = exp.customCategoryLabel.trim().ifBlank { AppLocale.expenseCategoryLabel(exp.category, lang) },
                                             tint = color,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -409,7 +426,7 @@ fun DashboardScreen(
                                             IconButton(onClick = { onEditExpense(exp) }) {
                                                 Icon(
                                                     Icons.Rounded.Edit,
-                                                    contentDescription = "Editar abastecimento",
+                                                    contentDescription = tr("Editar abastecimento", "Edit fueling", "Editar combustible"),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -431,7 +448,7 @@ fun DashboardScreen(
             if (driverExpenses.isNotEmpty()) {
                 item(key = "driver_expenses_header") {
                     SectionHeader(
-                        title = "Despesas (${driverExpenses.size})",
+                        title = tr("Despesas (${driverExpenses.size})", "Expenses (${driverExpenses.size})", "Gastos (${driverExpenses.size})"),
                         subtitle = formatCurrency(driverExpenses.sumOf { it.amount }),
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
@@ -448,6 +465,7 @@ fun DashboardScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable { detailExpense = exp }
                                         .driverHighlightRow(exp.isDriverCreated),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -460,7 +478,7 @@ fun DashboardScreen(
                                     ) {
                                         Icon(
                                             imageVector = categoryIcon(exp.category),
-                                            contentDescription = exp.categoryDisplayLabel,
+                                            contentDescription = exp.customCategoryLabel.trim().ifBlank { AppLocale.expenseCategoryLabel(exp.category, lang) },
                                             tint = color,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -477,9 +495,9 @@ fun DashboardScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        val closedNote = com.example.ui.components.closedTripCommissionNote(exp, allTripById)
+                                        val closedNote = com.example.ui.components.closedTripCommissionNote(exp, allTripById, lang)
                                         val meta = buildList {
-                                            add(com.example.ui.components.expenseDisplayLabelForMode(exp, true))
+                                            add(com.example.ui.components.expenseDisplayLabelForMode(exp, true, lang))
                                             add(formatDate(exp.dateMillis))
                                             exp.odometerKm?.takeIf { it > 0L }?.let { add(formatKm(it)) }
                                         }.joinToString(" • ")
@@ -512,7 +530,7 @@ fun DashboardScreen(
                                             IconButton(onClick = { onEditExpense(exp) }) {
                                                 Icon(
                                                     Icons.Rounded.Edit,
-                                                    contentDescription = "Editar despesa",
+                                                    contentDescription = tr("Editar despesa", "Edit expense", "Editar gasto"),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -534,7 +552,7 @@ fun DashboardScreen(
             if (driverMaintenances.isNotEmpty()) {
                 item(key = "driver_maint_header") {
                     SectionHeader(
-                        title = "Manutenções (${driverMaintenances.size})",
+                        title = tr("Manutenções (${driverMaintenances.size})", "Maintenance (${driverMaintenances.size})", "Mantenimientos (${driverMaintenances.size})"),
                         subtitle = formatCurrency(driverMaintenances.sumOf { it.cost }),
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
@@ -550,6 +568,7 @@ fun DashboardScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable { detailMaintenance = rec }
                                         .driverHighlightRow(rec.isDriverCreated),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -603,7 +622,7 @@ fun DashboardScreen(
                                             IconButton(onClick = { onEditMaintenance(rec) }) {
                                                 Icon(
                                                     Icons.Rounded.Edit,
-                                                    contentDescription = "Editar manutenção",
+                                                    contentDescription = tr("Editar manutenção", "Edit maintenance", "Editar mantenimiento"),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -656,7 +675,7 @@ fun DashboardScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Voltar",
+                        contentDescription = tr("Voltar", "Back", "Volver"),
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
@@ -712,18 +731,26 @@ fun DashboardScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             // 2) Section Header for Freights & Destinations
                             SectionHeader(
-                                title = "Fretes e Destinos (${ts.totalFreightsCount})",
+                                title = tr("Fretes e Destinos (${ts.totalFreightsCount})", "Freights & Destinations (${ts.totalFreightsCount})", "Fletes y Destinos (${ts.totalFreightsCount})"),
                                 subtitle = if (isDriverMode) {
-                                    "${ts.idaFreightsCount} Ida • ${ts.voltaFreightsCount} Volta — gerenciado pela empresa"
+                                    tr(
+                                        "${ts.idaFreightsCount} Ida • ${ts.voltaFreightsCount} Volta — gerenciado pela empresa",
+                                        "${ts.idaFreightsCount} Outbound • ${ts.voltaFreightsCount} Return — managed by company",
+                                        "${ts.idaFreightsCount} Ida • ${ts.voltaFreightsCount} Vuelta — gestionado por la empresa"
+                                    )
                                 } else {
-                                    "${ts.idaFreightsCount} Ida • ${ts.voltaFreightsCount} Volta — toque na tag para alternar"
+                                    tr(
+                                        "${ts.idaFreightsCount} Ida • ${ts.voltaFreightsCount} Volta — toque na tag para alternar",
+                                        "${ts.idaFreightsCount} Outbound • ${ts.voltaFreightsCount} Return — tap tag to toggle",
+                                        "${ts.idaFreightsCount} Ida • ${ts.voltaFreightsCount} Vuelta — toca la etiqueta para alternar"
+                                    )
                                 }
                             )
 
                             // 3) Primary Freight Card (Frete 1)
                             TripPaymentPartitionsCard(
                                 trip = ts.trip,
-                                headerLabel = "Frete 1",
+                                headerLabel = tr("Frete 1", "Freight 1", "Flete 1"),
                                 onToggleAdvance = { onToggleAdvance(ts.trip) },
                                 onToggleBalance = { onToggleBalance(ts.trip) },
                                 onEditPayment = { onEditPayment(ts.trip) },
@@ -749,14 +776,14 @@ fun DashboardScreen(
 
                             // 5) Despesas vinculadas à viagem (sem manutenção)
                             SectionHeader(
-                                title = "Despesas (${tripOperationalExpenses.size})",
+                                title = tr("Despesas (${tripOperationalExpenses.size})", "Expenses (${tripOperationalExpenses.size})", "Gastos (${tripOperationalExpenses.size})"),
                                 subtitle = formatCurrency(tripOperationalExpenses.sumOf { it.amount })
                             )
 
                             if (tripOperationalExpenses.isEmpty()) {
                                 FrotaCard {
                                     Text(
-                                        text = "Nenhuma despesa lançada nesta viagem ainda.",
+                                        text = tr("Nenhuma despesa lançada nesta viagem ainda.", "No expenses logged on this trip yet.", "Ningún gasto registrado en este viaje todavía."),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -770,6 +797,7 @@ fun DashboardScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
+                                                    .clickable { detailExpense = exp }
                                                     .driverHighlightRow(exp.isDriverCreated),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -782,7 +810,7 @@ fun DashboardScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = categoryIcon(exp.category),
-                                                        contentDescription = exp.categoryDisplayLabel,
+                                                        contentDescription = exp.customCategoryLabel.trim().ifBlank { AppLocale.expenseCategoryLabel(exp.category, lang) },
                                                         tint = color,
                                                         modifier = Modifier.size(18.dp)
                                                     )
@@ -800,7 +828,7 @@ fun DashboardScreen(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     val meta = buildList {
-                                                        add(exp.categoryDisplayLabel)
+                                                        add(exp.customCategoryLabel.trim().ifBlank { AppLocale.expenseCategoryLabel(exp.category, lang) })
                                                         add(formatDate(exp.dateMillis))
                                                         exp.odometerKm?.takeIf { it > 0L }?.let { add(formatKm(it)) }
                                                         exp.liters?.takeIf { it > 0 }?.let { add("${"%.1f".format(it)} L") }
@@ -815,7 +843,7 @@ fun DashboardScreen(
                                                     if (exp.category == com.example.data.local.ExpenseCategory.COMBUSTIVEL && exp.fuelEntries.isNotEmpty()) {
                                                         exp.fuelEntries.forEach { entry ->
                                                             val fuelLine = buildList {
-                                                                add(entry.fuelType.ifBlank { "Combustível" })
+                                                                add(entry.fuelType.ifBlank { tr("Combustível", "Fuel", "Combustible") })
                                                                 if (entry.liters > 0.0) add("${"%.2f".format(entry.liters).replace(".", ",")} L")
                                                                 add(formatCurrency(entry.totalValue))
                                                             }.joinToString(" • ")
@@ -834,12 +862,12 @@ fun DashboardScreen(
                                                         ) {
                                                             Icon(
                                                                 Icons.AutoMirrored.Rounded.Undo,
-                                                                contentDescription = "Voltar para lembrete",
+                                                                contentDescription = tr("Voltar para lembrete", "Return to reminder", "Volver a recordatorio"),
                                                                 modifier = Modifier.size(14.dp)
                                                             )
                                                             Spacer(Modifier.width(4.dp))
                                                             Text(
-                                                                "Voltar p/ lembrete",
+                                                                tr("Voltar p/ lembrete", "Back to reminder", "Volver a record."),
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -858,7 +886,7 @@ fun DashboardScreen(
                                                             IconButton(onClick = { onEditExpense(exp) }) {
                                                                 Icon(
                                                                     Icons.Rounded.Edit,
-                                                                    contentDescription = "Editar despesa",
+                                                                    contentDescription = tr("Editar despesa", "Edit expense", "Editar gasto"),
                                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                     modifier = Modifier.size(18.dp)
                                                                 )
@@ -867,7 +895,7 @@ fun DashboardScreen(
                                                                 IconButton(onClick = { onDeleteExpense(exp) }) {
                                                                     Icon(
                                                                         Icons.Rounded.DeleteOutline,
-                                                                        contentDescription = "Excluir despesa",
+                                                                        contentDescription = tr("Excluir despesa", "Delete expense", "Eliminar gasto"),
                                                                         tint = MaterialTheme.colorScheme.error,
                                                                         modifier = Modifier.size(18.dp)
                                                                     )
@@ -889,14 +917,14 @@ fun DashboardScreen(
 
                             // 6) Manutenções vinculadas à viagem
                             SectionHeader(
-                                title = "Manutenções (${ts.maintenanceRecords.size})",
+                                title = tr("Manutenções (${ts.maintenanceRecords.size})", "Maintenance (${ts.maintenanceRecords.size})", "Mantenimientos (${ts.maintenanceRecords.size})"),
                                 subtitle = formatCurrency(ts.maintenanceRecords.sumOf { it.cost })
                             )
 
                             if (ts.maintenanceRecords.isEmpty()) {
                                 FrotaCard {
                                     Text(
-                                        text = "Nenhuma manutenção registrada nesta viagem ainda.",
+                                        text = tr("Nenhuma manutenção registrada nesta viagem ainda.", "No maintenance logged on this trip yet.", "Ningún mantenimiento registrado en este viaje todavía."),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -909,6 +937,7 @@ fun DashboardScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
+                                                    .clickable { detailMaintenance = rec }
                                                     .driverHighlightRow(rec.isDriverCreated),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -958,12 +987,12 @@ fun DashboardScreen(
                                                         ) {
                                                             Icon(
                                                                 Icons.AutoMirrored.Rounded.Undo,
-                                                                contentDescription = "Voltar para lembrete",
+                                                                contentDescription = tr("Voltar para lembrete", "Return to reminder", "Volver a recordatorio"),
                                                                 modifier = Modifier.size(14.dp)
                                                             )
                                                             Spacer(Modifier.width(4.dp))
                                                             Text(
-                                                                "Voltar p/ lembrete",
+                                                                tr("Voltar p/ lembrete", "Back to reminder", "Volver a record."),
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -982,7 +1011,7 @@ fun DashboardScreen(
                                                             IconButton(onClick = { onEditMaintenance(rec) }) {
                                                                 Icon(
                                                                     Icons.Rounded.Edit,
-                                                                    contentDescription = "Editar manutenção",
+                                                                    contentDescription = tr("Editar manutenção", "Edit maintenance", "Editar mantenimiento"),
                                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                     modifier = Modifier.size(18.dp)
                                                                 )
@@ -991,7 +1020,7 @@ fun DashboardScreen(
                                                                 IconButton(onClick = { onDeleteMaintenance(rec) }) {
                                                                     Icon(
                                                                         Icons.Rounded.DeleteOutline,
-                                                                        contentDescription = "Excluir manutenção",
+                                                                        contentDescription = tr("Excluir manutenção", "Delete maintenance", "Eliminar mantenimiento"),
                                                                         tint = MaterialTheme.colorScheme.error,
                                                                         modifier = Modifier.size(18.dp)
                                                                     )
@@ -1013,8 +1042,8 @@ fun DashboardScreen(
 
                             if (ts.incomes.isNotEmpty()) {
                                 SectionHeader(
-                                    title = "Rendas / Diárias (${ts.incomes.size})",
-                                    subtitle = "Total: ${formatCurrency(ts.extraIncomeTotal)}"
+                                    title = tr("Rendas / Diárias (${ts.incomes.size})", "Income / Daily Allowance (${ts.incomes.size})", "Ingresos / Viáticos (${ts.incomes.size})"),
+                                    subtitle = "${tr("Total", "Total", "Total")}: ${formatCurrency(ts.extraIncomeTotal)}"
                                 )
                                 FrotaCard {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1039,7 +1068,7 @@ fun DashboardScreen(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     val incMeta = buildList {
-                                                        add(inc.categoryLabel.ifBlank { "Diária" })
+                                                        add(inc.categoryLabel.ifBlank { tr("Diária", "Daily", "Viático") })
                                                         add(formatDate(inc.dateMillis))
                                                         inc.odometerKm?.takeIf { it > 0L }?.let { add(formatKm(it)) }
                                                     }.joinToString(" • ")
@@ -1056,12 +1085,12 @@ fun DashboardScreen(
                                                         ) {
                                                             Icon(
                                                                 Icons.AutoMirrored.Rounded.Undo,
-                                                                contentDescription = "Voltar para lembrete",
+                                                                contentDescription = tr("Voltar para lembrete", "Return to reminder", "Volver a recordatorio"),
                                                                 modifier = Modifier.size(16.dp)
                                                             )
                                                             Spacer(Modifier.width(4.dp))
                                                             Text(
-                                                                "Voltar p/ lembrete",
+                                                                tr("Voltar p/ lembrete", "Back to reminder", "Volver a record."),
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -1334,6 +1363,7 @@ fun DashboardScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable { detailExpense = exp }
                                         .driverHighlightRow(exp.isDriverCreated),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1346,7 +1376,7 @@ fun DashboardScreen(
                                     ) {
                                         Icon(
                                             imageVector = categoryIcon(exp.category),
-                                            contentDescription = exp.categoryDisplayLabel,
+                                            contentDescription = exp.customCategoryLabel.trim().ifBlank { AppLocale.expenseCategoryLabel(exp.category, lang) },
                                             tint = color,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -1364,7 +1394,7 @@ fun DashboardScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         val meta = buildList {
-                                            add(exp.categoryDisplayLabel)
+                                            add(exp.customCategoryLabel.trim().ifBlank { AppLocale.expenseCategoryLabel(exp.category, lang) })
                                             add(formatDate(exp.dateMillis))
                                             exp.odometerKm?.takeIf { it > 0L }?.let { add(formatKm(it)) }
                                         }.joinToString(" • ")
@@ -1462,6 +1492,7 @@ fun DashboardScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable { detailMaintenance = rec }
                                         .driverHighlightRow(rec.isDriverCreated),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1602,6 +1633,38 @@ fun DashboardScreen(
             }
         }
     }
+
+    detailExpense?.let { exp ->
+        val truck = truckMap[exp.truckId]
+        val linkedTrip = exp.tripId?.let { tripById[it] }
+        val closedNote = if (isDriverMode) closedTripCommissionNote(exp, tripById, lang) else null
+        ExpenseDetailDialog(
+            expense = exp,
+            truck = truck,
+            linkedTrip = linkedTrip,
+            closedNote = closedNote,
+            canEdit = !isDriverMode || exp.isDriverCreated,
+            onDismiss = { detailExpense = null },
+            onEdit = { onEditExpense(exp) }
+        )
+    }
+
+    detailMaintenance?.let { rec ->
+        val truck = truckMap[rec.truckId]
+        val linkedTripSummary = if (isDriverMode) null else rec.tripId?.let { tripSummaryById[it] }
+        MaintenanceDetailDialog(
+            record = rec,
+            truck = truck,
+            linkedTrip = linkedTripSummary?.trip,
+            showTripInfo = !isDriverMode,
+            canEdit = !isDriverMode || rec.isDriverCreated,
+            onDismiss = { detailMaintenance = null },
+            onEdit = { onEditMaintenance(rec) },
+            onOpenTrip = if (!isDriverMode && linkedTripSummary != null) {
+                { onOpenTripDetail(linkedTripSummary) }
+            } else null
+        )
+    }
 }
 
 @Composable
@@ -1660,7 +1723,7 @@ private fun ActiveTripHeroCard(
                         shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
-                            text = "EM ANDAMENTO",
+                            text = tr("EM ANDAMENTO", "IN PROGRESS", "EN CURSO"),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -1669,7 +1732,7 @@ private fun ActiveTripHeroCard(
                     }
                     Icon(
                         imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = if (isExpanded) "Recolher viagem" else "Expandir viagem",
+                        contentDescription = if (isExpanded) tr("Recolher viagem", "Collapse trip", "Contraer viaje") else tr("Expandir viagem", "Expand trip", "Expandir viaje"),
                         tint = Color.White,
                         modifier = Modifier.size(22.dp)
                     )
@@ -1690,12 +1753,12 @@ private fun ActiveTripHeroCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Saída: ${formatDate(trip.startDateMillis)} • ${formatKm(trip.odometerStartKm)}",
+                    text = "${tr("Saída", "Departure", "Salida")}: ${formatDate(trip.startDateMillis)} • ${formatKm(trip.odometerStartKm)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFFCBD5E1)
                 )
                 Text(
-                    text = if (isExpanded) "Toque para recolher" else "Toque para ver fretes, despesas e manutenções",
+                    text = if (isExpanded) tr("Toque para recolher", "Tap to collapse", "Toca para contraer") else tr("Toque para ver fretes, despesas e manutenções", "Tap to view freights, expenses and maintenance", "Toca para ver fletes, gastos y mantenimientos"),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFF94A3B8)
                 )
@@ -1709,7 +1772,7 @@ private fun ActiveTripHeroCard(
             ) {
                 Column {
                     Text(
-                        text = "LUCRO ESTIMADO",
+                        text = tr("LUCRO ESTIMADO", "ESTIMATED PROFIT", "GANANCIA ESTIMADA"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFCBD5E1)
                     )
@@ -1729,7 +1792,7 @@ private fun ActiveTripHeroCard(
                         shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(
-                            text = "Margem ${"%.1f".format(summary.marginPercent)}%",
+                            text = "${tr("Margem", "Margin", "Margen")} ${"%.1f".format(summary.marginPercent)}%",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,
@@ -1742,7 +1805,7 @@ private fun ActiveTripHeroCard(
                             shape = RoundedCornerShape(999.dp)
                         ) {
                             Text(
-                                text = "Média ${"%.2f".format(summary.avgKmPerLiter).replace(".", ",")} km/L",
+                                text = "${tr("Média", "Avg", "Prom.")} ${"%.2f".format(summary.avgKmPerLiter).replace(".", ",")} km/L",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF93C5FD),
@@ -1763,16 +1826,16 @@ private fun ActiveTripHeroCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val revLabel = if (summary.extraIncomeTotal > 0.0) {
-                    "Receita (${summary.totalFreightsCount}+)"
+                    tr("Receita (${summary.totalFreightsCount}+)", "Revenue (${summary.totalFreightsCount}+)", "Ingresos (${summary.totalFreightsCount}+)")
                 } else {
-                    if (summary.totalFreightsCount > 1) "Fretes (${summary.totalFreightsCount})" else "Frete"
+                    if (summary.totalFreightsCount > 1) tr("Fretes (${summary.totalFreightsCount})", "Freights (${summary.totalFreightsCount})", "Fletes (${summary.totalFreightsCount})") else tr("Frete", "Freight", "Flete")
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     HeroStatColumn(revLabel, formatCurrency(summary.totalRevenue), Color(0xFF34D399), Modifier.weight(1f), Alignment.Start)
-                    HeroStatColumn("Despesas", formatCurrency(summary.operationalExpensesTotal), Color(0xFFF87171), Modifier.weight(1f), Alignment.End)
+                    HeroStatColumn(tr("Despesas", "Expenses", "Gastos"), formatCurrency(summary.operationalExpensesTotal), Color(0xFFF87171), Modifier.weight(1f), Alignment.End)
                 }
                 HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
                 Row(
@@ -1781,7 +1844,7 @@ private fun ActiveTripHeroCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Manutenção",
+                        text = tr("Manutenção", "Maintenance", "Mantenimiento"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFCBD5E1),
                         maxLines = 1
@@ -1806,18 +1869,18 @@ private fun ActiveTripHeroCard(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Adiantamento: ${formatCurrency(summary.totalAdvanceAmount)}",
+                            text = "${tr("Adiantamento", "Advance", "Anticipo")}: ${formatCurrency(summary.totalAdvanceAmount)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFE2E8F0)
                         )
                         Text(
-                            text = "Saldo: ${formatCurrency(summary.totalBalanceAmount)}",
+                            text = "${tr("Saldo", "Balance", "Saldo")}: ${formatCurrency(summary.totalBalanceAmount)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFE2E8F0)
                         )
                     }
                     Text(
-                        text = "Recebido ${(receivedFrac * 100).toInt()}%",
+                        text = "${tr("Recebido", "Received", "Recibido")} ${(receivedFrac * 100).toInt()}%",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = if (receivedFrac >= 1f) Color(0xFF34D399) else Color.White
@@ -1945,6 +2008,7 @@ private fun UpcomingRemindersSummaryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     Surface(
         color = FrotaTheme.extra.warningContainer,
         shape = RoundedCornerShape(18.dp),
@@ -1976,7 +2040,7 @@ private fun UpcomingRemindersSummaryCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = "Lembretes próximos",
+                            contentDescription = tr("Lembretes próximos", "Upcoming reminders", "Recordatorios próximos"),
                             tint = FrotaTheme.extra.warning,
                             modifier = Modifier.size(16.dp)
                         )
@@ -2016,17 +2080,17 @@ private fun UpcomingRemindersSummaryCard(
                     if (remainingDays != null) {
                         add(
                             when {
-                                remainingDays < 0L -> "Vencido"
-                                remainingDays == 0L -> "Hoje"
-                                remainingDays == 1L -> "Amanhã"
-                                else -> "Em ${remainingDays}d"
+                                remainingDays < 0L -> tr("Vencido", "Overdue", "Vencido")
+                                remainingDays == 0L -> tr("Hoje", "Today", "Hoy")
+                                remainingDays == 1L -> tr("Amanhã", "Tomorrow", "Mañana")
+                                else -> tr("Em ${remainingDays}d", "In ${remainingDays}d", "En ${remainingDays}d")
                             }
                         )
                     }
                     if (remainingKm != null) {
                         add(
-                            if (remainingKm <= 0L) "KM atingido"
-                            else "Faltam ${formatKm(remainingKm)}"
+                            if (remainingKm <= 0L) tr("KM atingido", "KM reached", "KM alcanzado")
+                            else tr("Faltam ${formatKm(remainingKm)}", "${formatKm(remainingKm)} remaining", "Faltan ${formatKm(remainingKm)}")
                         )
                     }
                     if (rem.amount > 0.0) {
@@ -2060,7 +2124,7 @@ private fun UpcomingRemindersSummaryCard(
                     }
                     Spacer(Modifier.width(8.dp))
                     StatusBadge(
-                        text = rem.typeDisplayLabel,
+                        text = rem.customTypeLabel.trim().ifBlank { AppLocale.reminderTypeLabel(rem.type, lang) },
                         textColor = when (rem.type) {
                             ReminderType.DESPESA -> FrotaTheme.extra.loss
                             ReminderType.MANUTENCAO -> FrotaTheme.extra.warning
@@ -2074,7 +2138,7 @@ private fun UpcomingRemindersSummaryCard(
 
             if (reminders.size > 3) {
                 Text(
-                    text = "+${reminders.size - 3} outro(s) lembrete(s) chegando",
+                    text = tr("+${reminders.size - 3} outro(s) lembrete(s) chegando", "+${reminders.size - 3} more upcoming reminder(s)", "+${reminders.size - 3} recordatorio(s) próximo(s)"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2102,7 +2166,7 @@ private fun WelcomeHeroCard(
     ) {
         AsyncImage(
             model = R.drawable.img_hero_truck,
-            contentDescription = "Caminhão rodoviário em rodovia brasileira ao amanhecer",
+            contentDescription = tr("Caminhão rodoviário em rodovia brasileira ao amanhecer", "Highway truck on the road at sunrise", "Camión de carretera al amanecer"),
             placeholder = previewPainter,
             error = previewPainter,
             contentScale = ContentScale.Crop,
@@ -2132,7 +2196,7 @@ private fun WelcomeHeroCard(
                 shape = RoundedCornerShape(999.dp)
             ) {
                 Text(
-                    text = "CONTROLE DE FROTA",
+                    text = tr("CONTROLE DE FROTA", "FLEET CONTROL", "CONTROL DE FLOTA"),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary,
@@ -2141,13 +2205,13 @@ private fun WelcomeHeroCard(
             }
             Column {
                 Text(
-                    text = "Cada km e frete sob controle",
+                    text = tr("Cada km e frete sob controle", "Every km and freight under control", "Cada km y flete bajo control"),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Color.White
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Lucro real por viagem, alertas de odômetro e relatórios completos.",
+                    text = tr("Lucro real por viagem, alertas de odômetro e relatórios completos.", "Real profit per trip, odometer alerts, and full reports.", "Ganancia real por viaje, alertas de odómetro e informes completos."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFE2E8F0)
                 )
@@ -2163,6 +2227,7 @@ fun TripSummaryRowCard(
     modifier: Modifier = Modifier,
     onShare: (() -> Unit)? = null
 ) {
+    val lang = LocalAppLanguage.current
     val trip = summary.trip
     val hasPending = trip.status == TripStatus.CONCLUIDA && summary.hasPendingPayments
     val (badgeBg, badgeFg) = when {
@@ -2220,14 +2285,14 @@ fun TripSummaryRowCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
-                                contentDescription = "Compartilhar viagem",
+                                contentDescription = tr("Compartilhar viagem", "Share trip", "Compartir viaje"),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                     StatusBadge(
-                        text = if (hasPending) "PENDÊNCIA" else trip.status.label,
+                        text = if (hasPending) tr("PENDÊNCIA", "PENDING", "PENDIENTE") else AppLocale.tripStatusLabel(trip.status, lang),
                         textColor = badgeFg,
                         backgroundColor = badgeBg
                     )
@@ -2236,7 +2301,7 @@ fun TripSummaryRowCard(
             if (hasPending) {
                 val pendingTotal = summary.totalPendingAdvanceAmount + summary.totalPendingBalanceAmount
                 Text(
-                    text = "Pagamento pendente: ${formatCurrency(pendingTotal)}",
+                    text = "${tr("Pagamento pendente", "Pending payment", "Pago pendiente")}: ${formatCurrency(pendingTotal)}",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = FrotaTheme.extra.loss
@@ -2275,7 +2340,7 @@ fun TripSummaryRowCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            if (summary.totalFreightsCount > 1) "Fretes (${summary.totalFreightsCount})" else "Frete",
+                            if (summary.totalFreightsCount > 1) tr("Fretes (${summary.totalFreightsCount})", "Freights (${summary.totalFreightsCount})", "Fletes (${summary.totalFreightsCount})") else tr("Frete", "Freight", "Flete"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -2290,7 +2355,7 @@ fun TripSummaryRowCard(
                     }
                     Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                         Text(
-                            "Manutenção",
+                            tr("Manutenção", "Maintenance", "Mantenimiento"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -2312,7 +2377,7 @@ fun TripSummaryRowCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Despesas",
+                            tr("Despesas", "Expenses", "Gastos"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -2328,7 +2393,7 @@ fun TripSummaryRowCard(
                     }
                     Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                         Text(
-                            "Lucro",
+                            tr("Lucro", "Profit", "Ganancia"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -2350,10 +2415,10 @@ fun TripSummaryRowCard(
             ) {
                 val operationalCount = summary.expenses.count { it.category != ExpenseCategory.MANUTENCAO }
                 val countsLabel = buildList {
-                    add("${summary.idaFreightsCount} Ida • ${summary.voltaFreightsCount} Volta")
+                    add(tr("${summary.idaFreightsCount} Ida • ${summary.voltaFreightsCount} Volta", "${summary.idaFreightsCount} Outbound • ${summary.voltaFreightsCount} Return", "${summary.idaFreightsCount} Ida • ${summary.voltaFreightsCount} Vuelta"))
                     if (summary.distanceKm > 0L) add(formatKm(summary.distanceKm))
-                    add("$operationalCount desp.")
-                    if (summary.maintenanceRecords.isNotEmpty()) add("${summary.maintenanceRecords.size} manut.")
+                    add(tr("$operationalCount desp.", "$operationalCount exp.", "$operationalCount gtos."))
+                    if (summary.maintenanceRecords.isNotEmpty()) add(tr("${summary.maintenanceRecords.size} manut.", "${summary.maintenanceRecords.size} maint.", "${summary.maintenanceRecords.size} mant."))
                 }.joinToString(" • ")
                 Text(
                     countsLabel,
@@ -2362,10 +2427,15 @@ fun TripSummaryRowCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val hasPerFuelConsumption = trip.status == TripStatus.CONCLUIDA &&
+                    summary.distanceKm > 0L &&
+                    summary.fuelBreakdown.isNotEmpty()
                 val bottomLine = buildList {
-                    add("Margem ${"%.1f".format(summary.marginPercent)}%")
+                    add("${tr("Margem", "Margin", "Margen")} ${"%.1f".format(summary.marginPercent)}%")
                     if (summary.distanceKm > 0L) add("${formatCurrency(summary.revenuePerKm)}/km")
-                    if (summary.avgKmPerLiter > 0.0) add("${"%.2f".format(summary.avgKmPerLiter).replace(".", ",")} km/L")
+                    if (!hasPerFuelConsumption && summary.avgKmPerLiter > 0.0) {
+                        add("${"%.2f".format(summary.avgKmPerLiter).replace(".", ",")} km/L")
+                    }
                 }.joinToString(" • ")
                 Text(
                     bottomLine,
@@ -2375,6 +2445,24 @@ fun TripSummaryRowCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (hasPerFuelConsumption) {
+                    val fuelConsumptionLine = summary.fuelBreakdown.mapNotNull { fb ->
+                        if (fb.liters > 0.0) {
+                            val kmPerL = summary.distanceKm.toDouble() / fb.liters
+                            "${fb.fuelType}: ${"%.2f".format(kmPerL).replace(".", ",")} km/L"
+                        } else null
+                    }.joinToString(" • ")
+                    if (fuelConsumptionLine.isNotEmpty()) {
+                        Text(
+                            fuelConsumptionLine,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }

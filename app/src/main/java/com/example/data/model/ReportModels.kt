@@ -87,6 +87,38 @@ data class TripFinancialSummary(
         get() = if (distanceKm > 0L) netProfit / distanceKm else 0.0
     val avgKmPerLiter: Double
         get() = if (totalLiters > 0.0 && distanceKm > 0L) distanceKm / totalLiters else 0.0
+    val fuelBreakdown: List<FuelTypeBreakdown>
+        get() = computeFuelBreakdown(expenses)
+}
+
+fun computeFuelBreakdown(expenses: List<ExpenseEntity>): List<FuelTypeBreakdown> {
+    val grouped = linkedMapOf<String, Pair<Double, Double>>() // key -> (liters, amount)
+    val displayNames = linkedMapOf<String, String>()
+    expenses.filter { it.category == ExpenseCategory.COMBUSTIVEL }.forEach { exp ->
+        val entries = exp.fuelEntries
+        if (entries.isNotEmpty()) {
+            entries.forEach { entry ->
+                val label = entry.fuelType.trim().ifBlank { "Diesel S10" }
+                val key = label.lowercase()
+                displayNames.putIfAbsent(key, label)
+                val cur = grouped[key] ?: (0.0 to 0.0)
+                grouped[key] = (cur.first + entry.liters) to (cur.second + entry.totalValue)
+            }
+        } else {
+            val label = "Diesel S10"
+            val key = label.lowercase()
+            displayNames.putIfAbsent(key, label)
+            val cur = grouped[key] ?: (0.0 to 0.0)
+            grouped[key] = (cur.first + (exp.liters ?: 0.0)) to (cur.second + exp.amount)
+        }
+    }
+    return grouped.entries.map { (key, pair) ->
+        FuelTypeBreakdown(
+            fuelType = displayNames[key] ?: key,
+            liters = pair.first,
+            amount = pair.second
+        )
+    }.sortedByDescending { it.amount }
 }
 
 data class CategoryBreakdown(

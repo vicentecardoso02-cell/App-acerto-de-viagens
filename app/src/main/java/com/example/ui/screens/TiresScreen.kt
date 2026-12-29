@@ -18,10 +18,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -131,29 +136,56 @@ private fun normalizeWheelSlotCode(raw: String): String = when (raw.trim().upper
     else -> raw.trim().uppercase()
 }
 
-private fun slotFullLabel(axleIndex: Int, slotCode: String): String {
-    val axleLabel = "Eixo ${axleIndex + 1}"
-    val posLabel = when (slotCode) {
-        "E" -> "Esquerdo (Simples)"
-        "D" -> "Direito (Simples)"
-        "EE" -> "Esquerdo Externo"
-        "EI" -> "Esquerdo Interno"
-        "DI" -> "Direito Interno"
-        "DE" -> "Direito Externo"
-        else -> slotCode
+private enum class SlotAlertStatus { NONE, UPCOMING, OVERDUE }
+
+private val UpcomingYellow = Color(0xFFEAB308)
+private val OverdueRed = Color(0xFFDC2626)
+
+private fun findRemindersForSlot(
+    axleIndex: Int,
+    slotCode: String,
+    isWheelMode: Boolean,
+    reminders: List<ReminderEntity>,
+    truckId: Int
+): List<ReminderEntity> {
+    val axleNum = axleIndex + 1
+    val slotRegex = Regex("""(?<![A-Za-z0-9])${Regex.escape(slotCode)}(?![A-Za-z0-9])""", RegexOption.IGNORE_CASE)
+    val axleRegex = Regex("""(eixo|axle|eje)\s*$axleNum(?![0-9])""", RegexOption.IGNORE_CASE)
+    return reminders.filter { rem ->
+        if (rem.isCompleted || rem.truckId != truckId) return@filter false
+        val t = "${rem.title} ${rem.notes}".lowercase()
+        val isWheelRem = t.contains("roda") || t.contains("wheel") || t.contains("rueda")
+        val isTireRem = t.contains("pneu") || t.contains("tire") || t.contains("neumátic") || t.contains("neumatic")
+        val matchesKind = if (isWheelMode) isWheelRem else isTireRem
+        matchesKind && axleRegex.containsMatchIn(t) && slotRegex.containsMatchIn(t)
     }
-    return "$axleLabel • $posLabel"
 }
 
-private fun wheelSlotFullLabel(axleIndex: Int, slotCode: String): String {
-    val axleLabel = "Eixo ${axleIndex + 1}"
-    val posLabel = when (normalizeWheelSlotCode(slotCode)) {
-        "E" -> "Esquerdo"
-        "D" -> "Direito"
-        else -> slotCode
+private fun computeAlertStatus(
+    matchedReminders: List<ReminderEntity>,
+    currentOdometerKm: Long
+): SlotAlertStatus {
+    if (matchedReminders.isEmpty()) return SlotAlertStatus.NONE
+    val now = System.currentTimeMillis()
+    val overdueCutoff = now - 43_200_000L
+    val upcomingDateCutoff = now + 7L * 86_400_000L
+    var hasUpcoming = false
+    for (rem in matchedReminders) {
+        val dateOverdue = rem.targetDateMillis != null && rem.targetDateMillis < overdueCutoff
+        val kmOverdue = rem.targetOdometerKm != null && currentOdometerKm >= rem.targetOdometerKm
+        if (dateOverdue || kmOverdue) return SlotAlertStatus.OVERDUE
+        val dateSoon = rem.targetDateMillis != null && rem.targetDateMillis <= upcomingDateCutoff
+        val kmSoon = rem.targetOdometerKm != null && (rem.targetOdometerKm - currentOdometerKm) in 1L..2_000L
+        if (dateSoon || kmSoon) hasUpcoming = true
     }
-    return "$axleLabel • $posLabel"
+    return if (hasUpcoming) SlotAlertStatus.UPCOMING else SlotAlertStatus.NONE
 }
+
+private fun slotFullLabel(axleIndex: Int, slotCode: String, lang: com.example.data.local.AppLanguage = com.example.data.local.AppLanguage.PT): String =
+    com.example.ui.i18n.AppLocale.tireSlotFullLabel(axleIndex, slotCode, lang)
+
+private fun wheelSlotFullLabel(axleIndex: Int, slotCode: String, lang: com.example.data.local.AppLanguage = com.example.data.local.AppLanguage.PT): String =
+    com.example.ui.i18n.AppLocale.wheelSlotFullLabel(axleIndex, slotCode, lang)
 
 @Composable
 fun TiresScreen(
@@ -202,8 +234,12 @@ fun TiresScreen(
         }
     }
 
+    val lang = com.example.ui.i18n.LocalAppLanguage.current
+    var summarySlot by remember { mutableStateOf<TireSlotKey?>(null) }
+    var summaryWheelSlot by remember { mutableStateOf<TireSlotKey?>(null) }
     var editingSlot by remember { mutableStateOf<TireSlotKey?>(null) }
     var editingWheelSlot by remember { mutableStateOf<TireSlotKey?>(null) }
+    var rotationModeActive by remember { mutableStateOf(false) }
     var rotationSource by remember { mutableStateOf<TireSlotKey?>(null) }
 
     val isWheelMode = activeMode == TirePanelMode.RODAS
@@ -269,7 +305,10 @@ fun TiresScreen(
                         selected = activeMode == mode,
                         onClick = {
                             if (activeMode != mode) {
+                                rotationModeActive = false
                                 rotationSource = null
+                                summarySlot = null
+                                summaryWheelSlot = null
                                 editingSlot = null
                                 editingWheelSlot = null
                                 onModeChange(mode)
@@ -481,7 +520,13 @@ fun TiresScreen(
                         if (!isWheelMode) {
                             OutlinedButton(
                                 onClick = {
-                                    rotationSource = if (rotationSource != null) null else TireSlotKey(0, "E")
+                                    if (rotationModeActive || rotationSource != null) {
+                                        rotationModeActive = false
+                                        rotationSource = null
+                                    } else {
+                                        rotationModeActive = true
+                                        rotationSource = null
+                                    }
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
@@ -495,11 +540,13 @@ fun TiresScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    if (rotationSource != null) {
+                                    if (rotationModeActive || rotationSource != null) {
                                         com.example.ui.i18n.tr("Cancelar Rodízio", "Cancel Rotation", "Cancelar Rotación")
                                     } else {
                                         com.example.ui.i18n.tr("Rodízio", "Rotate", "Rotación")
-                                    }
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -510,7 +557,8 @@ fun TiresScreen(
 
         if (!isWheelMode) {
             // Active Rotation Mode Banner (Tires only)
-            rotationSource?.let { src ->
+            if (rotationModeActive || rotationSource != null) {
+                val src = rotationSource
                 item {
                     Surface(
                         color = FrotaTheme.extra.warningContainer,
@@ -535,16 +583,27 @@ fun TiresScreen(
                                     color = FrotaTheme.extra.warning
                                 )
                                 Text(
-                                    text = com.example.ui.i18n.tr(
-                                        "Origem: ${slotFullLabel(src.axleIndex, src.slotCode)}. Toque em outro pneu para trocar as posições.",
-                                        "Source: ${slotFullLabel(src.axleIndex, src.slotCode)}. Tap another tire to swap positions.",
-                                        "Origen: ${slotFullLabel(src.axleIndex, src.slotCode)}. Toca otro neumático para intercambiar."
-                                    ),
+                                    text = if (src == null) {
+                                        com.example.ui.i18n.tr(
+                                            "Toque no primeiro pneu que deseja mover.",
+                                            "Tap the first tire you want to move.",
+                                            "Toca el primer neumático que deseas mover."
+                                        )
+                                    } else {
+                                        com.example.ui.i18n.tr(
+                                            "Origem: ${slotFullLabel(src.axleIndex, src.slotCode, lang)}. Toque no segundo pneu para trocar.",
+                                            "Source: ${slotFullLabel(src.axleIndex, src.slotCode, lang)}. Tap the second tire to swap.",
+                                            "Origen: ${slotFullLabel(src.axleIndex, src.slotCode, lang)}. Toca el segundo neumático para intercambiar."
+                                        )
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = FrotaTheme.extra.warning
                                 )
                             }
-                            IconButton(onClick = { rotationSource = null }) {
+                            IconButton(onClick = {
+                                rotationModeActive = false
+                                rotationSource = null
+                            }) {
                                 Icon(
                                     Icons.Rounded.Close,
                                     contentDescription = com.example.ui.i18n.tr("Cancelar rodízio", "Cancel rotation", "Cancelar rotación"),
@@ -581,6 +640,15 @@ fun TiresScreen(
                         )
                         Spacer(Modifier.height(4.dp))
 
+                        val tireAlerts = remember(axleCount, state.reminders, activeTruck.id, activeTruck.currentOdometerKm) {
+                            (0 until axleCount).flatMap { axle ->
+                                slotsForAxle(axle).map { slot ->
+                                    val key = TireSlotKey(axle, slot)
+                                    val matched = findRemindersForSlot(axle, slot, false, state.reminders, activeTruck.id)
+                                    key to computeAlertStatus(matched, activeTruck.currentOdometerKm)
+                                }
+                            }.toMap()
+                        }
                         UnderTruckDiagram(
                             axleCount = axleCount,
                             filledBySlot = (0 until axleCount).flatMap { axle ->
@@ -596,15 +664,20 @@ fun TiresScreen(
                                     if (hasData) key to true else null
                                 }
                             }.toMap(),
+                            alertBySlot = tireAlerts,
                             rotationSource = rotationSource,
+                            isRotationActive = rotationModeActive || rotationSource != null,
                             slotTestTagPrefix = "tire_slot",
                             filledColor = FrotaTheme.extra.profit,
                             isWheelMode = false,
                             onSlotClick = { clicked ->
-                                val src = rotationSource
-                                if (src != null) {
-                                    if (src == clicked) {
+                                if (rotationModeActive || rotationSource != null) {
+                                    val src = rotationSource
+                                    if (src == null) {
+                                        rotationSource = clicked
+                                    } else if (src == clicked) {
                                         rotationSource = null
+                                        rotationModeActive = false
                                     } else {
                                         onSwapTires(
                                             activeTruck.id,
@@ -614,9 +687,21 @@ fun TiresScreen(
                                             clicked.slotCode
                                         )
                                         rotationSource = null
+                                        rotationModeActive = false
                                     }
                                 } else {
-                                    editingSlot = clicked
+                                    val pos = tireBySlot[clicked]
+                                    val hasData = pos != null && (
+                                        pos.installedDateMillis != null ||
+                                            pos.installedOdometerKm != null ||
+                                            pos.brandOrCode.isNotBlank() ||
+                                            pos.actions.isNotEmpty()
+                                        )
+                                    if (hasData) {
+                                        summarySlot = clicked
+                                    } else {
+                                        editingSlot = clicked
+                                    }
                                 }
                             }
                         )
@@ -624,14 +709,13 @@ fun TiresScreen(
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             LegendChip(color = FrotaTheme.extra.profit, label = com.example.ui.i18n.tr("Registrado", "Recorded", "Registrado"))
-                            Spacer(Modifier.width(12.dp))
-                            LegendChip(color = MaterialTheme.colorScheme.outlineVariant, label = com.example.ui.i18n.tr("Sem registro", "No record", "Sin registro"))
-                            Spacer(Modifier.width(12.dp))
-                            LegendChip(color = FrotaTheme.extra.warning, label = com.example.ui.i18n.tr("Rodízio", "Rotation", "Rotación"))
+                            LegendChip(color = Color(0xFF334155), label = com.example.ui.i18n.tr("Vazio", "Empty", "Vacío"))
+                            LegendChip(color = UpcomingYellow, label = com.example.ui.i18n.tr("Próximo", "Due soon", "Próximo"))
+                            LegendChip(color = OverdueRed, label = com.example.ui.i18n.tr("Vencido", "Overdue", "Vencido"))
                         }
                     }
                 }
@@ -670,19 +754,31 @@ fun TiresScreen(
                                         pos.brandOrCode.isNotBlank() ||
                                         pos.actions.isNotEmpty()
                                     )
+                                val slotAlert = computeAlertStatus(
+                                    findRemindersForSlot(axleIndex, slotCode, false, state.reminders, activeTruck.id),
+                                    activeTruck.currentOdometerKm
+                                )
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                        .clickable { editingSlot = key }
+                                        .background(
+                                            when (slotAlert) {
+                                                SlotAlertStatus.OVERDUE -> OverdueRed.copy(alpha = 0.14f)
+                                                SlotAlertStatus.UPCOMING -> UpcomingYellow.copy(alpha = 0.18f)
+                                                SlotAlertStatus.NONE -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                            }
+                                        )
+                                        .clickable {
+                                            if (hasData) summarySlot = key else editingSlot = key
+                                        }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = slotFullLabel(axleIndex, slotCode).substringAfter("• "),
+                                            text = slotFullLabel(axleIndex, slotCode, lang).substringAfter("• "),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -701,7 +797,8 @@ fun TiresScreen(
                                             }
                                             if (pos.actions.isNotEmpty()) {
                                                 val actionsSummary = pos.actions.joinToString(" • ") {
-                                                    if (it.dateMillis > 0L) "${it.name} (${formatDate(it.dateMillis)})" else it.name
+                                                    val label = com.example.ui.i18n.AppLocale.tireActionLabel(it.name, lang)
+                                                    if (it.dateMillis > 0L) "$label (${formatDate(it.dateMillis)})" else label
                                                 }
                                                 Text(
                                                     text = actionsSummary,
@@ -721,8 +818,16 @@ fun TiresScreen(
                                     }
                                     StatusBadge(
                                         text = slotCode,
-                                        textColor = if (hasData) FrotaTheme.extra.profit else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        backgroundColor = if (hasData) FrotaTheme.extra.profitContainer else MaterialTheme.colorScheme.surfaceVariant
+                                        textColor = when (slotAlert) {
+                                            SlotAlertStatus.OVERDUE -> Color.White
+                                            SlotAlertStatus.UPCOMING -> Color(0xFF422006)
+                                            SlotAlertStatus.NONE -> if (hasData) FrotaTheme.extra.profit else MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        backgroundColor = when (slotAlert) {
+                                            SlotAlertStatus.OVERDUE -> OverdueRed
+                                            SlotAlertStatus.UPCOMING -> UpcomingYellow
+                                            SlotAlertStatus.NONE -> if (hasData) FrotaTheme.extra.profitContainer else MaterialTheme.colorScheme.surfaceVariant
+                                        }
                                     )
                                 }
                             }
@@ -756,6 +861,15 @@ fun TiresScreen(
                         )
                         Spacer(Modifier.height(4.dp))
 
+                        val wheelAlerts = remember(axleCount, state.reminders, activeTruck.id, activeTruck.currentOdometerKm) {
+                            (0 until axleCount).flatMap { axle ->
+                                wheelSlotsForAxle().map { slot ->
+                                    val key = TireSlotKey(axle, slot)
+                                    val matched = findRemindersForSlot(axle, slot, true, state.reminders, activeTruck.id)
+                                    key to computeAlertStatus(matched, activeTruck.currentOdometerKm)
+                                }
+                            }.toMap()
+                        }
                         UnderTruckDiagram(
                             axleCount = axleCount,
                             filledBySlot = (0 until axleCount).flatMap { axle ->
@@ -771,24 +885,38 @@ fun TiresScreen(
                                     if (hasData) key to true else null
                                 }
                             }.toMap(),
+                            alertBySlot = wheelAlerts,
                             rotationSource = null,
+                            isRotationActive = false,
                             slotTestTagPrefix = "wheel_slot",
                             filledColor = FrotaTheme.extra.info,
                             isWheelMode = true,
                             onSlotClick = { clicked ->
-                                editingWheelSlot = clicked
+                                val pos = wheelBySlot[clicked]
+                                val hasData = pos != null && (
+                                    pos.installedDateMillis != null ||
+                                        pos.installedOdometerKm != null ||
+                                        pos.brandOrCode.isNotBlank() ||
+                                        pos.actions.isNotEmpty()
+                                    )
+                                if (hasData) {
+                                    summaryWheelSlot = clicked
+                                } else {
+                                    editingWheelSlot = clicked
+                                }
                             }
                         )
 
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            LegendChip(color = FrotaTheme.extra.info, label = com.example.ui.i18n.tr("Roda revisada", "Inspected wheel", "Rueda revisada"))
-                            Spacer(Modifier.width(12.dp))
-                            LegendChip(color = MaterialTheme.colorScheme.outlineVariant, label = com.example.ui.i18n.tr("Sem registro", "No record", "Sin registro"))
+                            LegendChip(color = FrotaTheme.extra.info, label = com.example.ui.i18n.tr("Revisada", "Inspected", "Revisada"))
+                            LegendChip(color = Color(0xFF334155), label = com.example.ui.i18n.tr("Vazia", "Empty", "Vacía"))
+                            LegendChip(color = UpcomingYellow, label = com.example.ui.i18n.tr("Próximo", "Due soon", "Próximo"))
+                            LegendChip(color = OverdueRed, label = com.example.ui.i18n.tr("Vencido", "Overdue", "Vencido"))
                         }
                     }
                 }
@@ -827,19 +955,31 @@ fun TiresScreen(
                                         pos.brandOrCode.isNotBlank() ||
                                         pos.actions.isNotEmpty()
                                     )
+                                val wheelAlert = computeAlertStatus(
+                                    findRemindersForSlot(axleIndex, slotCode, true, state.reminders, activeTruck.id),
+                                    activeTruck.currentOdometerKm
+                                )
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                        .clickable { editingWheelSlot = key }
+                                        .background(
+                                            when (wheelAlert) {
+                                                SlotAlertStatus.OVERDUE -> OverdueRed.copy(alpha = 0.14f)
+                                                SlotAlertStatus.UPCOMING -> UpcomingYellow.copy(alpha = 0.18f)
+                                                SlotAlertStatus.NONE -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                            }
+                                        )
+                                        .clickable {
+                                            if (hasData) summaryWheelSlot = key else editingWheelSlot = key
+                                        }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = wheelSlotFullLabel(axleIndex, slotCode).substringAfter("• "),
+                                            text = wheelSlotFullLabel(axleIndex, slotCode, lang).substringAfter("• "),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -857,7 +997,8 @@ fun TiresScreen(
                                             }
                                             if (pos.actions.isNotEmpty()) {
                                                 val actionsSummary = pos.actions.joinToString(" • ") {
-                                                    if (it.dateMillis > 0L) "${it.name} (${formatDate(it.dateMillis)})" else it.name
+                                                    val label = com.example.ui.i18n.AppLocale.wheelActionLabel(it.name, lang)
+                                                    if (it.dateMillis > 0L) "$label (${formatDate(it.dateMillis)})" else label
                                                 }
                                                 Text(
                                                     text = actionsSummary,
@@ -877,8 +1018,16 @@ fun TiresScreen(
                                     }
                                     StatusBadge(
                                         text = slotCode,
-                                        textColor = if (hasData) FrotaTheme.extra.info else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        backgroundColor = if (hasData) FrotaTheme.extra.infoContainer else MaterialTheme.colorScheme.surfaceVariant
+                                        textColor = when (wheelAlert) {
+                                            SlotAlertStatus.OVERDUE -> Color.White
+                                            SlotAlertStatus.UPCOMING -> Color(0xFF422006)
+                                            SlotAlertStatus.NONE -> if (hasData) FrotaTheme.extra.info else MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        backgroundColor = when (wheelAlert) {
+                                            SlotAlertStatus.OVERDUE -> OverdueRed
+                                            SlotAlertStatus.UPCOMING -> UpcomingYellow
+                                            SlotAlertStatus.NONE -> if (hasData) FrotaTheme.extra.infoContainer else MaterialTheme.colorScheme.surfaceVariant
+                                        }
                                     )
                                 }
                             }
@@ -886,6 +1035,204 @@ fun TiresScreen(
                     }
                 }
             }
+        }
+    }
+
+    summarySlot?.let { slotKey ->
+        if (activeTruck != null && !isWheelMode) {
+            val pos = tireBySlot[slotKey]
+            val matchedReminders = findRemindersForSlot(slotKey.axleIndex, slotKey.slotCode, false, state.reminders, activeTruck.id)
+            val alertStatus = computeAlertStatus(matchedReminders, activeTruck.currentOdometerKm)
+            AlertDialog(
+                onDismissRequest = { summarySlot = null },
+                title = { Text(slotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "${activeTruck.name} (${activeTruck.plate})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (alertStatus == SlotAlertStatus.OVERDUE) {
+                            StatusBadge(
+                                text = com.example.ui.i18n.tr("Lembrete vencido", "Overdue reminder", "Recordatorio vencido"),
+                                textColor = Color.White,
+                                backgroundColor = OverdueRed
+                            )
+                        } else if (alertStatus == SlotAlertStatus.UPCOMING) {
+                            StatusBadge(
+                                text = com.example.ui.i18n.tr("Lembrete próximo", "Upcoming reminder", "Recordatorio próximo"),
+                                textColor = Color(0xFF422006),
+                                backgroundColor = UpcomingYellow
+                            )
+                        }
+                        if (pos != null) {
+                            pos.installedDateMillis?.let {
+                                Text("${com.example.ui.i18n.tr("Data", "Date", "Fecha")}: ${formatDate(it)}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            pos.installedOdometerKm?.let {
+                                Text("${com.example.ui.i18n.tr("Km inicial", "Initial km", "Km inicial")}: ${formatKm(it)}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (pos.brandOrCode.isNotBlank()) {
+                                Text("${com.example.ui.i18n.tr("Marca / Fogo", "Brand / Fire #", "Marca / Nº fuego")}: ${pos.brandOrCode}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (pos.actions.isNotEmpty()) {
+                                Text(
+                                    text = com.example.ui.i18n.tr("Serviços registrados", "Recorded services", "Servicios registrados"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                pos.actions.forEach { act ->
+                                    val label = com.example.ui.i18n.AppLocale.tireActionLabel(act.name, lang)
+                                    Text(
+                                        text = if (act.dateMillis > 0L) "• $label (${formatDate(act.dateMillis)})" else "• $label",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+                        if (matchedReminders.isNotEmpty()) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+                            Text(
+                                text = com.example.ui.i18n.tr("Lembretes vinculados", "Linked reminders", "Recordatorios vinculados"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            matchedReminders.forEach { rem ->
+                                val meta = buildList {
+                                    rem.targetDateMillis?.let { add(formatDate(it)) }
+                                    rem.targetOdometerKm?.let { add(formatKm(it)) }
+                                }.joinToString(" • ")
+                                Text(
+                                    text = if (meta.isNotBlank()) "• ${rem.title} ($meta)" else "• ${rem.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (alertStatus == SlotAlertStatus.OVERDUE) OverdueRed else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            summarySlot = null
+                            editingSlot = slotKey
+                        },
+                        modifier = Modifier.testTag("tire_summary_edit_button")
+                    ) {
+                        Text(com.example.ui.i18n.tr("Editar", "Edit", "Editar"))
+                    }
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            onClick = {
+                                summarySlot = null
+                                rotationModeActive = true
+                                rotationSource = slotKey
+                            }
+                        ) {
+                            Text(com.example.ui.i18n.tr("Rodízio", "Rotate", "Rotación"))
+                        }
+                        TextButton(onClick = { summarySlot = null }) {
+                            Text(com.example.ui.i18n.tr("Fechar", "Close", "Cerrar"))
+                        }
+                    }
+                }
+            )
+        }
+    }
+
+    summaryWheelSlot?.let { slotKey ->
+        if (activeTruck != null && isWheelMode) {
+            val pos = wheelBySlot[slotKey]
+            val matchedReminders = findRemindersForSlot(slotKey.axleIndex, slotKey.slotCode, true, state.reminders, activeTruck.id)
+            val alertStatus = computeAlertStatus(matchedReminders, activeTruck.currentOdometerKm)
+            AlertDialog(
+                onDismissRequest = { summaryWheelSlot = null },
+                title = { Text("${com.example.ui.i18n.tr("Roda", "Wheel", "Rueda")} • ${wheelSlotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang)}") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "${activeTruck.name} (${activeTruck.plate})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FrotaTheme.extra.info,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (alertStatus == SlotAlertStatus.OVERDUE) {
+                            StatusBadge(
+                                text = com.example.ui.i18n.tr("Lembrete vencido", "Overdue reminder", "Recordatorio vencido"),
+                                textColor = Color.White,
+                                backgroundColor = OverdueRed
+                            )
+                        } else if (alertStatus == SlotAlertStatus.UPCOMING) {
+                            StatusBadge(
+                                text = com.example.ui.i18n.tr("Lembrete próximo", "Upcoming reminder", "Recordatorio próximo"),
+                                textColor = Color(0xFF422006),
+                                backgroundColor = UpcomingYellow
+                            )
+                        }
+                        if (pos != null) {
+                            pos.installedDateMillis?.let {
+                                Text("${com.example.ui.i18n.tr("Data", "Date", "Fecha")}: ${formatDate(it)}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            pos.installedOdometerKm?.let {
+                                Text("${com.example.ui.i18n.tr("Km inicial", "Initial km", "Km inicial")}: ${formatKm(it)}", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (pos.actions.isNotEmpty()) {
+                                Text(
+                                    text = com.example.ui.i18n.tr("Serviços registrados", "Recorded services", "Servicios registrados"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                pos.actions.forEach { act ->
+                                    val label = com.example.ui.i18n.AppLocale.wheelActionLabel(act.name, lang)
+                                    Text(
+                                        text = if (act.dateMillis > 0L) "• $label (${formatDate(act.dateMillis)})" else "• $label",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+                        if (matchedReminders.isNotEmpty()) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+                            Text(
+                                text = com.example.ui.i18n.tr("Lembretes vinculados", "Linked reminders", "Recordatorios vinculados"),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            matchedReminders.forEach { rem ->
+                                val meta = buildList {
+                                    rem.targetDateMillis?.let { add(formatDate(it)) }
+                                    rem.targetOdometerKm?.let { add(formatKm(it)) }
+                                }.joinToString(" • ")
+                                Text(
+                                    text = if (meta.isNotBlank()) "• ${rem.title} ($meta)" else "• ${rem.title}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (alertStatus == SlotAlertStatus.OVERDUE) OverdueRed else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            summaryWheelSlot = null
+                            editingWheelSlot = slotKey
+                        },
+                        modifier = Modifier.testTag("wheel_summary_edit_button")
+                    ) {
+                        Text(com.example.ui.i18n.tr("Editar", "Edit", "Editar"))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { summaryWheelSlot = null }) {
+                        Text(com.example.ui.i18n.tr("Fechar", "Close", "Cerrar"))
+                    }
+                }
+            )
         }
     }
 
@@ -902,6 +1249,7 @@ fun TiresScreen(
                 onDismiss = { editingSlot = null },
                 onStartRotation = {
                     editingSlot = null
+                    rotationModeActive = true
                     rotationSource = slotKey
                 },
                 onDelete = {
@@ -966,7 +1314,9 @@ private fun LegendChip(color: Color, label: String) {
 private fun UnderTruckDiagram(
     axleCount: Int,
     filledBySlot: Map<TireSlotKey, Boolean>,
+    alertBySlot: Map<TireSlotKey, SlotAlertStatus> = emptyMap(),
     rotationSource: TireSlotKey?,
+    isRotationActive: Boolean = false,
     slotTestTagPrefix: String,
     filledColor: Color,
     isWheelMode: Boolean = false,
@@ -974,7 +1324,11 @@ private fun UnderTruckDiagram(
 ) {
     val railColor = MaterialTheme.colorScheme.outline
     val cabColor = MaterialTheme.colorScheme.surfaceVariant
-    val axleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val axleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+    val axleRowHeight = 92.dp
+    val headerHeight = 60.dp
+    val topGap = 12.dp
+    val totalDiagramHeight = headerHeight + topGap + (axleRowHeight * axleCount)
 
     Box(
         modifier = Modifier
@@ -982,198 +1336,200 @@ private fun UnderTruckDiagram(
             .padding(vertical = 4.dp),
         contentAlignment = Alignment.TopCenter
     ) {
-        // Under-truck chassis frame drawn behind the interactive axle rows
-        Canvas(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height((76 + axleCount * 88).dp)
+                .widthIn(max = 316.dp)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            val centerX = size.width / 2f
-            val railOffset = (size.width * 0.08f).coerceAtLeast(24f)
-            val topY = 58.dp.toPx()
-            val bottomY = size.height - 22.dp.toPx()
+            // Under-truck chassis frame drawn strictly behind the centered interactive axle rows
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(totalDiagramHeight)
+            ) {
+                val centerX = size.width / 2f
+                val railOffset = (size.width * 0.105f).coerceIn(24.dp.toPx(), 34.dp.toPx())
+                val topY = 54.dp.toPx()
+                val bottomY = size.height - 26.dp.toPx()
 
-            // Front cab / bumper silhouette
-            val cabW = (size.width * 0.56f).coerceAtMost(210.dp.toPx())
-            drawRoundRect(
-                color = cabColor,
-                topLeft = Offset(centerX - cabW / 2f, 8.dp.toPx()),
-                size = Size(cabW, 56.dp.toPx()),
-                cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
-            )
-            drawRoundRect(
-                color = railColor.copy(alpha = 0.55f),
-                topLeft = Offset(centerX - cabW / 2f, 8.dp.toPx()),
-                size = Size(cabW, 56.dp.toPx()),
-                cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
-                style = Stroke(width = 2.dp.toPx())
-            )
-
-            // Longitudinal chassis rails (left and right)
-            val railWidth = 8.dp.toPx()
-            drawRoundRect(
-                color = railColor.copy(alpha = 0.65f),
-                topLeft = Offset(centerX - railOffset - railWidth / 2f, topY),
-                size = Size(railWidth, (bottomY - topY).coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-            )
-            drawRoundRect(
-                color = railColor.copy(alpha = 0.65f),
-                topLeft = Offset(centerX + railOffset - railWidth / 2f, topY),
-                size = Size(railWidth, (bottomY - topY).coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-            )
-
-            // Crossbars & axle bars
-            for (i in 0 until axleCount) {
-                val axleY = (76 + i * 88 + 38).dp.toPx()
-                val halfSpan = (size.width * 0.36f).coerceAtMost(148.dp.toPx())
-                drawLine(
-                    color = axleColor,
-                    start = Offset(centerX - halfSpan, axleY),
-                    end = Offset(centerX + halfSpan, axleY),
-                    strokeWidth = 6.dp.toPx()
+                // Front cab / bumper silhouette centered symmetrically
+                val cabW = (size.width * 0.54f).coerceAtMost(176.dp.toPx())
+                drawRoundRect(
+                    color = cabColor,
+                    topLeft = Offset(centerX - cabW / 2f, 6.dp.toPx()),
+                    size = Size(cabW, 52.dp.toPx()),
+                    cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
                 )
-                // Differential housing on rear axles
-                if (i >= 1) {
-                    drawCircle(
-                        color = railColor.copy(alpha = 0.8f),
-                        radius = 10.dp.toPx(),
-                        center = Offset(centerX, axleY)
+                drawRoundRect(
+                    color = railColor.copy(alpha = 0.55f),
+                    topLeft = Offset(centerX - cabW / 2f, 6.dp.toPx()),
+                    size = Size(cabW, 52.dp.toPx()),
+                    cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+
+                // Longitudinal chassis rails (left and right)
+                val railWidth = 8.dp.toPx()
+                drawRoundRect(
+                    color = railColor.copy(alpha = 0.65f),
+                    topLeft = Offset(centerX - railOffset - railWidth / 2f, topY),
+                    size = Size(railWidth, (bottomY - topY).coerceAtLeast(0f)),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                )
+                drawRoundRect(
+                    color = railColor.copy(alpha = 0.65f),
+                    topLeft = Offset(centerX + railOffset - railWidth / 2f, topY),
+                    size = Size(railWidth, (bottomY - topY).coerceAtLeast(0f)),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                )
+
+                // Symmetric axle bars aligned directly with each tire/wheel row center
+                val rowTopStart = (headerHeight + topGap).toPx()
+                val rowHeightPx = axleRowHeight.toPx()
+                for (i in 0 until axleCount) {
+                    val axleY = rowTopStart + i * rowHeightPx + rowHeightPx * 0.58f
+                    val isSingle = i == 0 || isWheelMode
+                    val edgePad = if (isSingle) 42.dp.toPx() else 20.dp.toPx()
+                    drawLine(
+                        color = axleColor,
+                        start = Offset(edgePad, axleY),
+                        end = Offset(size.width - edgePad, axleY),
+                        strokeWidth = 6.dp.toPx()
                     )
+                    // Differential housing centered on rear axles
+                    if (i >= 1) {
+                        drawCircle(
+                            color = railColor.copy(alpha = 0.85f),
+                            radius = 9.dp.toPx(),
+                            center = Offset(centerX, axleY)
+                        )
+                    }
                 }
             }
-        }
 
-        // Foreground labels & clickable slots
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .height(64.dp)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
+            // Foreground labels & symmetrically aligned clickable slots
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = com.example.ui.i18n.tr("▲ FRENTE", "▲ FRONT", "▲ FRENTE"),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-
-            for (axleIndex in 0 until axleCount) {
-                Column(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(88.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                        .height(headerHeight)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (axleIndex == 0) {
-                            com.example.ui.i18n.tr("Eixo 1 • Simples", "Axle 1 • Single", "Eje 1 • Simple")
-                        } else {
-                            com.example.ui.i18n.tr("Eixo ${axleIndex + 1} • Dupla", "Axle ${axleIndex + 1} • Dual", "Eje ${axleIndex + 1} • Doble")
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
-                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                        text = com.example.ui.i18n.tr("▲ FRENTE", "▲ FRONT", "▲ FRENTE"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(2.dp))
-                    if (axleIndex == 0 || isWheelMode) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Spacer(Modifier.width(12.dp))
-                            SlotButton(
-                                slotKey = TireSlotKey(axleIndex, "E"),
-                                hasData = filledBySlot[TireSlotKey(axleIndex, "E")] == true,
-                                isRotationSource = rotationSource == TireSlotKey(axleIndex, "E"),
-                                isRotationActive = rotationSource != null,
-                                filledColor = filledColor,
-                                isDual = false,
-                                isWheelMode = isWheelMode,
-                                testTagPrefix = slotTestTagPrefix,
-                                onClick = { onSlotClick(TireSlotKey(axleIndex, "E")) }
-                            )
-                            Spacer(Modifier.weight(1f))
-                            SlotButton(
-                                slotKey = TireSlotKey(axleIndex, "D"),
-                                hasData = filledBySlot[TireSlotKey(axleIndex, "D")] == true,
-                                isRotationSource = rotationSource == TireSlotKey(axleIndex, "D"),
-                                isRotationActive = rotationSource != null,
-                                filledColor = filledColor,
-                                isDual = false,
-                                isWheelMode = isWheelMode,
-                                testTagPrefix = slotTestTagPrefix,
-                                onClick = { onSlotClick(TireSlotKey(axleIndex, "D")) }
-                            )
-                            Spacer(Modifier.width(12.dp))
-                        }
-                    } else {
-                        // Two clearly separated dual tires/wheels per side
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                }
+                Spacer(Modifier.height(topGap))
+
+                for (axleIndex in 0 until axleCount) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(axleRowHeight),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = if (isWheelMode) {
+                                com.example.ui.i18n.tr("Eixo ${axleIndex + 1}", "Axle ${axleIndex + 1}", "Eje ${axleIndex + 1}")
+                            } else if (axleIndex == 0) {
+                                com.example.ui.i18n.tr("Eixo 1 • Simples", "Axle 1 • Single", "Eje 1 • Simple")
+                            } else {
+                                com.example.ui.i18n.tr("Eixo ${axleIndex + 1} • Dupla", "Axle ${axleIndex + 1} • Dual", "Eje ${axleIndex + 1} • Doble")
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+                                .padding(horizontal = 8.dp, vertical = 1.dp)
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        if (axleIndex == 0 || isWheelMode) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val leftKey = TireSlotKey(axleIndex, "E")
+                                val rightKey = TireSlotKey(axleIndex, "D")
                                 SlotButton(
-                                    slotKey = TireSlotKey(axleIndex, "EE"),
-                                    hasData = filledBySlot[TireSlotKey(axleIndex, "EE")] == true,
-                                    isRotationSource = rotationSource == TireSlotKey(axleIndex, "EE"),
-                                    isRotationActive = rotationSource != null,
+                                    slotKey = leftKey,
+                                    hasData = filledBySlot[leftKey] == true,
+                                    alertStatus = alertBySlot[leftKey] ?: SlotAlertStatus.NONE,
+                                    isRotationSource = rotationSource == leftKey,
+                                    isRotationActive = isRotationActive,
                                     filledColor = filledColor,
-                                    isDual = true,
+                                    isDual = false,
                                     isWheelMode = isWheelMode,
                                     testTagPrefix = slotTestTagPrefix,
-                                    onClick = { onSlotClick(TireSlotKey(axleIndex, "EE")) }
+                                    onClick = { onSlotClick(leftKey) }
                                 )
                                 SlotButton(
-                                    slotKey = TireSlotKey(axleIndex, "EI"),
-                                    hasData = filledBySlot[TireSlotKey(axleIndex, "EI")] == true,
-                                    isRotationSource = rotationSource == TireSlotKey(axleIndex, "EI"),
-                                    isRotationActive = rotationSource != null,
+                                    slotKey = rightKey,
+                                    hasData = filledBySlot[rightKey] == true,
+                                    alertStatus = alertBySlot[rightKey] ?: SlotAlertStatus.NONE,
+                                    isRotationSource = rotationSource == rightKey,
+                                    isRotationActive = isRotationActive,
                                     filledColor = filledColor,
-                                    isDual = true,
+                                    isDual = false,
                                     isWheelMode = isWheelMode,
                                     testTagPrefix = slotTestTagPrefix,
-                                    onClick = { onSlotClick(TireSlotKey(axleIndex, "EI")) }
+                                    onClick = { onSlotClick(rightKey) }
                                 )
                             }
-                            Spacer(Modifier.weight(1f))
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                SlotButton(
-                                    slotKey = TireSlotKey(axleIndex, "DI"),
-                                    hasData = filledBySlot[TireSlotKey(axleIndex, "DI")] == true,
-                                    isRotationSource = rotationSource == TireSlotKey(axleIndex, "DI"),
-                                    isRotationActive = rotationSource != null,
-                                    filledColor = filledColor,
-                                    isDual = true,
-                                    isWheelMode = isWheelMode,
-                                    testTagPrefix = slotTestTagPrefix,
-                                    onClick = { onSlotClick(TireSlotKey(axleIndex, "DI")) }
-                                )
-                                SlotButton(
-                                    slotKey = TireSlotKey(axleIndex, "DE"),
-                                    hasData = filledBySlot[TireSlotKey(axleIndex, "DE")] == true,
-                                    isRotationSource = rotationSource == TireSlotKey(axleIndex, "DE"),
-                                    isRotationActive = rotationSource != null,
-                                    filledColor = filledColor,
-                                    isDual = true,
-                                    isWheelMode = isWheelMode,
-                                    testTagPrefix = slotTestTagPrefix,
-                                    onClick = { onSlotClick(TireSlotKey(axleIndex, "DE")) }
-                                )
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    listOf("EE", "EI").forEach { code ->
+                                        val key = TireSlotKey(axleIndex, code)
+                                        SlotButton(
+                                            slotKey = key,
+                                            hasData = filledBySlot[key] == true,
+                                            alertStatus = alertBySlot[key] ?: SlotAlertStatus.NONE,
+                                            isRotationSource = rotationSource == key,
+                                            isRotationActive = isRotationActive,
+                                            filledColor = filledColor,
+                                            isDual = true,
+                                            isWheelMode = isWheelMode,
+                                            testTagPrefix = slotTestTagPrefix,
+                                            onClick = { onSlotClick(key) }
+                                        )
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    listOf("DI", "DE").forEach { code ->
+                                        val key = TireSlotKey(axleIndex, code)
+                                        SlotButton(
+                                            slotKey = key,
+                                            hasData = filledBySlot[key] == true,
+                                            alertStatus = alertBySlot[key] ?: SlotAlertStatus.NONE,
+                                            isRotationSource = rotationSource == key,
+                                            isRotationActive = isRotationActive,
+                                            filledColor = filledColor,
+                                            isDual = true,
+                                            isWheelMode = isWheelMode,
+                                            testTagPrefix = slotTestTagPrefix,
+                                            onClick = { onSlotClick(key) }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1187,6 +1543,7 @@ private fun UnderTruckDiagram(
 private fun SlotButton(
     slotKey: TireSlotKey,
     hasData: Boolean,
+    alertStatus: SlotAlertStatus = SlotAlertStatus.NONE,
     isRotationSource: Boolean,
     isRotationActive: Boolean,
     filledColor: Color,
@@ -1197,18 +1554,24 @@ private fun SlotButton(
 ) {
     val bgColor = when {
         isRotationSource -> FrotaTheme.extra.warning
+        alertStatus == SlotAlertStatus.OVERDUE -> OverdueRed
+        alertStatus == SlotAlertStatus.UPCOMING -> UpcomingYellow
         hasData -> filledColor
         else -> Color(0xFF334155)
+    }
+    val contentColor = when {
+        !isRotationSource && alertStatus == SlotAlertStatus.UPCOMING -> Color(0xFF422006)
+        else -> Color.White
     }
     val borderColor = when {
         isRotationSource -> Color.White
         isRotationActive -> FrotaTheme.extra.warning
+        alertStatus == SlotAlertStatus.OVERDUE -> Color(0xFFFCA5A5)
+        alertStatus == SlotAlertStatus.UPCOMING -> Color(0xFFCA8A04)
         hasData -> Color.White.copy(alpha = 0.85f)
         else -> Color(0xFF64748B)
     }
-    // Keep 48dp accessible hit area while making dual tire/wheel visuals narrower
-    // so each side visibly shows two distinct separated tires/wheels (~16dp visual gap).
-    val visualWidth = if (isDual) 34.dp else 42.dp
+    val visualWidth = if (isDual) 36.dp else 44.dp
     val visualHeight = if (isDual) 58.dp else 60.dp
 
     Box(
@@ -1226,37 +1589,35 @@ private fun SlotButton(
                 .clip(RoundedCornerShape(if (isWheelMode) 12.dp else 8.dp))
                 .background(bgColor)
                 .border(
-                    width = if (isRotationSource || isRotationActive) 2.dp else 1.5.dp,
+                    width = if (isRotationSource || isRotationActive || alertStatus != SlotAlertStatus.NONE) 2.dp else 1.5.dp,
                     color = borderColor,
                     shape = RoundedCornerShape(if (isWheelMode) 12.dp else 8.dp)
                 )
         ) {
             if (isWheelMode) {
-                // Draw subtle wheel hub ring inside each wheel slot
                 Canvas(modifier = Modifier.size(width = visualWidth, height = visualHeight)) {
                     val cx = size.width / 2f
                     val cy = size.height / 2f
                     drawLine(
-                        color = Color.White.copy(alpha = 0.22f),
+                        color = contentColor.copy(alpha = 0.22f),
                         start = Offset(cx, 6.dp.toPx()),
                         end = Offset(cx, size.height - 6.dp.toPx()),
                         strokeWidth = 1.5.dp.toPx()
                     )
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.28f),
+                        color = contentColor.copy(alpha = 0.28f),
                         radius = 8.dp.toPx(),
                         center = Offset(cx, cy),
                         style = Stroke(width = 1.5.dp.toPx())
                     )
                 }
             } else {
-                // Subtle tire tread lines
                 Canvas(modifier = Modifier.size(width = visualWidth, height = visualHeight)) {
                     val lines = 3
                     for (k in 1..lines) {
                         val y = size.height * k / (lines + 1f)
                         drawLine(
-                            color = Color.White.copy(alpha = 0.14f),
+                            color = contentColor.copy(alpha = 0.14f),
                             start = Offset(4.dp.toPx(), y),
                             end = Offset(size.width - 4.dp.toPx(), y),
                             strokeWidth = 1.dp.toPx()
@@ -1273,15 +1634,21 @@ private fun SlotButton(
                     text = slotKey.slotCode,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = if (isDual) 10.sp else 11.sp),
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = contentColor,
                     maxLines = 1
                 )
-                if (hasData) {
+                val badgeSub = when {
+                    alertStatus == SlotAlertStatus.OVERDUE -> "!"
+                    alertStatus == SlotAlertStatus.UPCOMING -> "⏰"
+                    hasData -> "OK"
+                    else -> null
+                }
+                if (badgeSub != null) {
                     Text(
-                        text = "OK",
+                        text = badgeSub,
                         fontSize = 8.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.92f),
+                        fontWeight = FontWeight.Bold,
+                        color = contentColor.copy(alpha = 0.94f),
                         maxLines = 1
                     )
                 }
@@ -1305,6 +1672,8 @@ private fun TirePositionEditSheet(
     onCreateReminder: (ReminderEntity) -> Unit,
     onSave: (TirePositionEntity) -> Unit
 ) {
+    val lang = com.example.ui.i18n.LocalAppLanguage.current
+    val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var dateMillis by remember {
         mutableLongStateOf(existing?.installedDateMillis ?: DateHelpers.todayNoonMillis())
@@ -1332,7 +1701,14 @@ private fun TirePositionEditSheet(
 
     var createReminder by remember { mutableStateOf(false) }
     var reminderTitle by remember {
-        mutableStateOf("Revisar pneu ${slotKey.slotCode} (Eixo ${slotKey.axleIndex + 1})")
+        mutableStateOf(
+            com.example.ui.i18n.AppLocale.tr(
+                lang,
+                "Revisar pneu ${slotKey.slotCode} (Eixo ${slotKey.axleIndex + 1})",
+                "Check tire ${slotKey.slotCode} (Axle ${slotKey.axleIndex + 1})",
+                "Revisar neumático ${slotKey.slotCode} (Eje ${slotKey.axleIndex + 1})"
+            )
+        )
     }
     var reminderByDate by remember { mutableStateOf(true) }
     var reminderDateMillis by remember {
@@ -1358,7 +1734,7 @@ private fun TirePositionEditSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = slotFullLabel(slotKey.axleIndex, slotKey.slotCode),
+                text = com.example.ui.i18n.AppLocale.tireSlotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang),
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
@@ -1369,7 +1745,7 @@ private fun TirePositionEditSheet(
             )
 
             DateSelectorField(
-                label = "Data do registro / troca",
+                label = com.example.ui.i18n.tr("Data do registro / troca", "Record / change date", "Fecha de registro / cambio"),
                 dateMillis = dateMillis,
                 onDateSelected = { dateMillis = it }
             )
@@ -1381,9 +1757,10 @@ private fun TirePositionEditSheet(
                         odoText = it.filter { ch -> ch.isDigit() || ch == '.' }
                         errorMsg = null
                     },
-                    label = { Text("Quilometragem inicial do pneu (km)") },
+                    label = { Text(com.example.ui.i18n.tr("Quilometragem inicial do pneu (km)", "Initial tire odometer (km)", "Kilometraje inicial del neumático (km)")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("tire_odometer_input")
@@ -1394,16 +1771,17 @@ private fun TirePositionEditSheet(
             OutlinedTextField(
                 value = brandOrCode,
                 onValueChange = { brandOrCode = it },
-                label = { Text("Marca / Nº de fogo (opcional)") },
-                placeholder = { Text("Ex: Michelin / Fogo 104") },
+                label = { Text(com.example.ui.i18n.tr("Marca / Nº de fogo (opcional)", "Brand / Fire code (optional)", "Marca / Nº de fuego (opcional)")) },
+                placeholder = { Text(com.example.ui.i18n.tr("Ex: Michelin / Fogo 104", "E.g.: Michelin / Code 104", "Ej: Michelin / Código 104")) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("tire_brand_input")
             )
 
-            // Checkboxes for what was done with individual dates
+            // Checkboxes for what was done
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 shape = RoundedCornerShape(14.dp),
@@ -1414,7 +1792,7 @@ private fun TirePositionEditSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "O que foi feito neste pneu",
+                        text = com.example.ui.i18n.tr("O que foi feito neste pneu", "What was done on this tire", "Qué se hizo en este neumático"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -1434,7 +1812,7 @@ private fun TirePositionEditSheet(
                                 modifier = Modifier.testTag("tire_action_check_$actionName")
                             )
                             Text(
-                                text = actionName,
+                                text = com.example.ui.i18n.AppLocale.tireActionLabel(actionName, lang),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal
                             )
@@ -1450,9 +1828,10 @@ private fun TirePositionEditSheet(
                         OutlinedTextField(
                             value = newTireActionText,
                             onValueChange = { newTireActionText = it },
-                            placeholder = { Text("Novo serviço de pneu") },
+                            placeholder = { Text(com.example.ui.i18n.tr("Novo serviço de pneu", "New tire service", "Nuevo servicio")) },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("tire_new_action_input")
@@ -1470,9 +1849,9 @@ private fun TirePositionEditSheet(
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.testTag("tire_add_action_button")
+                            modifier = Modifier.height(48.dp).testTag("tire_add_action_button")
                         ) {
-                            Text("Cadastrar")
+                            Text(com.example.ui.i18n.tr("Cadastrar", "Add", "Agregar"))
                         }
                     }
                 }
@@ -1508,7 +1887,7 @@ private fun TirePositionEditSheet(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Criar lembrete para este pneu",
+                            text = com.example.ui.i18n.tr("Criar lembrete para este pneu", "Create reminder for this tire", "Crear recordatorio para este neumático"),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1517,8 +1896,10 @@ private fun TirePositionEditSheet(
                         OutlinedTextField(
                             value = reminderTitle,
                             onValueChange = { reminderTitle = it },
-                            label = { Text("Título do lembrete") },
+                            label = { Text(com.example.ui.i18n.tr("Título do lembrete", "Reminder title", "Título del recordatorio")) },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("tire_reminder_title_input")
@@ -1534,11 +1915,11 @@ private fun TirePositionEditSheet(
                                 checked = reminderByDate,
                                 onCheckedChange = { reminderByDate = it }
                             )
-                            Text("Lembrar por data", style = MaterialTheme.typography.bodyMedium)
+                            Text(com.example.ui.i18n.tr("Lembrar por data", "Remind by date", "Recordar por fecha"), style = MaterialTheme.typography.bodyMedium)
                         }
                         if (reminderByDate) {
                             DateSelectorField(
-                                label = "Data do lembrete",
+                                label = com.example.ui.i18n.tr("Data do lembrete", "Reminder date", "Fecha del recordatorio"),
                                 dateMillis = reminderDateMillis,
                                 onDateSelected = { reminderDateMillis = it }
                             )
@@ -1547,9 +1928,10 @@ private fun TirePositionEditSheet(
                             OutlinedTextField(
                                 value = reminderKmToGoText,
                                 onValueChange = { reminderKmToGoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                label = { Text("Km a fazer para avisar (opcional)") },
+                                label = { Text(com.example.ui.i18n.tr("Km a fazer para avisar (opcional)", "Km remaining to alert (optional)", "Km restantes para avisar (opcional)")) },
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("tire_reminder_km_input")
@@ -1578,7 +1960,7 @@ private fun TirePositionEditSheet(
             ) {
                 Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Fazer Rodízio com outro pneu")
+                Text(com.example.ui.i18n.tr("Fazer Rodízio com outro pneu", "Rotate with another tire", "Rotar con otro neumático"))
             }
 
             if (existing != null) {
@@ -1593,7 +1975,7 @@ private fun TirePositionEditSheet(
                 ) {
                     Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Excluir registro deste pneu")
+                    Text(com.example.ui.i18n.tr("Excluir registro deste pneu", "Delete this tire record", "Eliminar registro de este neumático"))
                 }
             }
 
@@ -1610,16 +1992,26 @@ private fun TirePositionEditSheet(
                         .weight(1f)
                         .height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(com.example.ui.i18n.tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
                         val kmVal = if (odoText.isBlank()) null else parseLongInput(odoText)
                         val reminderKmToGo = if (reminderKmToGoText.isBlank()) null else parseLongInput(reminderKmToGoText)
                         if (odoText.isNotBlank() && (kmVal == null || kmVal <= 0L)) {
-                            errorMsg = "Informe uma quilometragem inicial válida."
+                            errorMsg = com.example.ui.i18n.AppLocale.tr(
+                                lang,
+                                "Informe uma quilometragem inicial válida.",
+                                "Enter a valid initial odometer.",
+                                "Ingrese un kilometraje inicial válido."
+                            )
                         } else if (createReminder && !reminderByDate && (reminderKmToGo == null || reminderKmToGo <= 0L)) {
-                            errorMsg = "Para criar lembrete, defina uma data ou quilometragem a fazer."
+                            errorMsg = com.example.ui.i18n.AppLocale.tr(
+                                lang,
+                                "Para criar lembrete, defina uma data ou quilometragem a fazer.",
+                                "To create a reminder, set a date or remaining km.",
+                                "Para crear recordatorio, defina una fecha o km restantes."
+                            )
                         } else {
                             val selectedActions = allActionOptions
                                 .filter { actionChecked[it] == true }
@@ -1666,7 +2058,7 @@ private fun TirePositionEditSheet(
                         .height(48.dp)
                         .testTag("save_tire_button")
                 ) {
-                    Text("Salvar Pneu")
+                    Text(com.example.ui.i18n.tr("Salvar Pneu", "Save Tire", "Guardar Neumático"))
                 }
             }
         }
@@ -1675,8 +2067,16 @@ private fun TirePositionEditSheet(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Excluir registro do pneu?") },
-            text = { Text("Os dados registrados em ${slotFullLabel(slotKey.axleIndex, slotKey.slotCode)} serão apagados e o pneu voltará para \"Sem registro\".") },
+            title = { Text(com.example.ui.i18n.tr("Excluir registro do pneu?", "Delete tire record?", "¿Eliminar registro del neumático?")) },
+            text = {
+                Text(
+                    com.example.ui.i18n.tr(
+                        "Os dados registrados em ${com.example.ui.i18n.AppLocale.tireSlotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang)} serão apagados e o pneu voltará para \"Sem registro\".",
+                        "Recorded data for ${com.example.ui.i18n.AppLocale.tireSlotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang)} will be cleared and marked empty.",
+                        "Los datos registrados en ${com.example.ui.i18n.AppLocale.tireSlotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang)} se borrarán y volverá a \"Sin registro\"."
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -1685,12 +2085,12 @@ private fun TirePositionEditSheet(
                         onDelete()
                     }
                 ) {
-                    Text("Excluir")
+                    Text(com.example.ui.i18n.tr("Excluir", "Delete", "Eliminar"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancelar")
+                    Text(com.example.ui.i18n.tr("Cancelar", "Cancel", "Cancelar"))
                 }
             }
         )
@@ -1711,6 +2111,8 @@ private fun WheelPositionEditSheet(
     onCreateReminder: (ReminderEntity) -> Unit,
     onSave: (WheelPositionEntity) -> Unit
 ) {
+    val lang = com.example.ui.i18n.LocalAppLanguage.current
+    val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var dateMillis by remember {
         mutableLongStateOf(existing?.installedDateMillis ?: DateHelpers.todayNoonMillis())
@@ -1737,7 +2139,14 @@ private fun WheelPositionEditSheet(
 
     var createReminder by remember { mutableStateOf(false) }
     var reminderTitle by remember {
-        mutableStateOf("Revisar roda ${slotKey.slotCode} (Eixo ${slotKey.axleIndex + 1})")
+        mutableStateOf(
+            com.example.ui.i18n.AppLocale.tr(
+                lang,
+                "Revisar roda ${slotKey.slotCode} (Eixo ${slotKey.axleIndex + 1})",
+                "Check wheel ${slotKey.slotCode} (Axle ${slotKey.axleIndex + 1})",
+                "Revisar rueda ${slotKey.slotCode} (Eje ${slotKey.axleIndex + 1})"
+            )
+        )
     }
     var reminderByDate by remember { mutableStateOf(true) }
     var reminderDateMillis by remember {
@@ -1763,7 +2172,7 @@ private fun WheelPositionEditSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Roda • ${slotFullLabel(slotKey.axleIndex, slotKey.slotCode)}",
+                text = "${com.example.ui.i18n.tr("Roda", "Wheel", "Rueda")} • ${com.example.ui.i18n.AppLocale.wheelSlotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang)}",
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
@@ -1774,7 +2183,7 @@ private fun WheelPositionEditSheet(
             )
 
             DateSelectorField(
-                label = "Data da revisão / troca",
+                label = com.example.ui.i18n.tr("Data da revisão / troca", "Service / change date", "Fecha de revisión / cambio"),
                 dateMillis = dateMillis,
                 onDateSelected = { dateMillis = it }
             )
@@ -1786,9 +2195,10 @@ private fun WheelPositionEditSheet(
                         odoText = it.filter { ch -> ch.isDigit() || ch == '.' }
                         errorMsg = null
                     },
-                    label = { Text("Quilometragem inicial da roda (km)") },
+                    label = { Text(com.example.ui.i18n.tr("Quilometragem inicial da roda (km)", "Initial wheel odometer (km)", "Kilometraje inicial de la rueda (km)")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("wheel_odometer_input")
@@ -1796,7 +2206,7 @@ private fun WheelPositionEditSheet(
                 LastOdometerHint(lastKm = lastRecordedOdometerKm)
             }
 
-            // 8 wheel service checkboxes with individual dates
+            // Wheel service checkboxes
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 shape = RoundedCornerShape(14.dp),
@@ -1807,7 +2217,7 @@ private fun WheelPositionEditSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "O que foi feito nesta roda",
+                        text = com.example.ui.i18n.tr("O que foi feito nesta roda", "What was done on this wheel", "Qué se hizo en esta rueda"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -1827,7 +2237,7 @@ private fun WheelPositionEditSheet(
                                 modifier = Modifier.testTag("wheel_action_check_$actionName")
                             )
                             Text(
-                                text = actionName,
+                                text = com.example.ui.i18n.AppLocale.wheelActionLabel(actionName, lang),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal
                             )
@@ -1843,9 +2253,10 @@ private fun WheelPositionEditSheet(
                         OutlinedTextField(
                             value = newWheelActionText,
                             onValueChange = { newWheelActionText = it },
-                            placeholder = { Text("Novo serviço de roda") },
+                            placeholder = { Text(com.example.ui.i18n.tr("Novo serviço de roda", "New wheel service", "Nuevo servicio")) },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("wheel_new_action_input")
@@ -1863,9 +2274,9 @@ private fun WheelPositionEditSheet(
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.testTag("wheel_add_action_button")
+                            modifier = Modifier.height(48.dp).testTag("wheel_add_action_button")
                         ) {
-                            Text("Cadastrar")
+                            Text(com.example.ui.i18n.tr("Cadastrar", "Add", "Agregar"))
                         }
                     }
                 }
@@ -1901,7 +2312,7 @@ private fun WheelPositionEditSheet(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Criar lembrete para esta roda",
+                            text = com.example.ui.i18n.tr("Criar lembrete para esta roda", "Create reminder for this wheel", "Crear recordatorio para esta rueda"),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1910,8 +2321,10 @@ private fun WheelPositionEditSheet(
                         OutlinedTextField(
                             value = reminderTitle,
                             onValueChange = { reminderTitle = it },
-                            label = { Text("Título do lembrete") },
+                            label = { Text(com.example.ui.i18n.tr("Título do lembrete", "Reminder title", "Título del recordatorio")) },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("wheel_reminder_title_input")
@@ -1927,11 +2340,11 @@ private fun WheelPositionEditSheet(
                                 checked = reminderByDate,
                                 onCheckedChange = { reminderByDate = it }
                             )
-                            Text("Lembrar por data", style = MaterialTheme.typography.bodyMedium)
+                            Text(com.example.ui.i18n.tr("Lembrar por data", "Remind by date", "Recordar por fecha"), style = MaterialTheme.typography.bodyMedium)
                         }
                         if (reminderByDate) {
                             DateSelectorField(
-                                label = "Data do lembrete",
+                                label = com.example.ui.i18n.tr("Data do lembrete", "Reminder date", "Fecha del recordatorio"),
                                 dateMillis = reminderDateMillis,
                                 onDateSelected = { reminderDateMillis = it }
                             )
@@ -1940,9 +2353,10 @@ private fun WheelPositionEditSheet(
                             OutlinedTextField(
                                 value = reminderKmToGoText,
                                 onValueChange = { reminderKmToGoText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                label = { Text("Km a fazer para avisar (opcional)") },
+                                label = { Text(com.example.ui.i18n.tr("Km a fazer para avisar (opcional)", "Km remaining to alert (optional)", "Km restantes para avisar (opcional)")) },
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("wheel_reminder_km_input")
@@ -1973,7 +2387,7 @@ private fun WheelPositionEditSheet(
                 ) {
                     Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Excluir registro desta roda")
+                    Text(com.example.ui.i18n.tr("Excluir registro desta roda", "Delete this wheel record", "Eliminar registro de esta rueda"))
                 }
             }
 
@@ -1990,16 +2404,26 @@ private fun WheelPositionEditSheet(
                         .weight(1f)
                         .height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(com.example.ui.i18n.tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
                         val kmVal = if (odoText.isBlank()) null else parseLongInput(odoText)
                         val reminderKmToGo = if (reminderKmToGoText.isBlank()) null else parseLongInput(reminderKmToGoText)
                         if (odoText.isNotBlank() && (kmVal == null || kmVal <= 0L)) {
-                            errorMsg = "Informe uma quilometragem inicial válida."
+                            errorMsg = com.example.ui.i18n.AppLocale.tr(
+                                lang,
+                                "Informe uma quilometragem inicial válida.",
+                                "Enter a valid initial odometer.",
+                                "Ingrese un kilometraje inicial válido."
+                            )
                         } else if (createReminder && !reminderByDate && (reminderKmToGo == null || reminderKmToGo <= 0L)) {
-                            errorMsg = "Para criar lembrete, defina uma data ou quilometragem a fazer."
+                            errorMsg = com.example.ui.i18n.AppLocale.tr(
+                                lang,
+                                "Para criar lembrete, defina uma data ou quilometragem a fazer.",
+                                "To create a reminder, set a date or remaining km.",
+                                "Para crear recordatorio, defina una fecha o km restantes."
+                            )
                         } else {
                             val selectedActions = allActionOptions
                                 .filter { actionChecked[it] == true }
@@ -2046,7 +2470,7 @@ private fun WheelPositionEditSheet(
                         .height(48.dp)
                         .testTag("save_wheel_button")
                 ) {
-                    Text("Salvar Roda")
+                    Text(com.example.ui.i18n.tr("Salvar Roda", "Save Wheel", "Guardar Rueda"))
                 }
             }
         }
@@ -2055,8 +2479,16 @@ private fun WheelPositionEditSheet(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Excluir registro da roda?") },
-            text = { Text("Os dados registrados em ${slotFullLabel(slotKey.axleIndex, slotKey.slotCode)} serão apagados e a roda voltará para \"Sem registro\".") },
+            title = { Text(com.example.ui.i18n.tr("Excluir registro da roda?", "Delete wheel record?", "¿Eliminar registro de la rueda?")) },
+            text = {
+                Text(
+                    com.example.ui.i18n.tr(
+                        "Os dados registrados em ${com.example.ui.i18n.AppLocale.wheelSlotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang)} serão apagados e a roda voltará para \"Sem registro\".",
+                        "Recorded data for ${com.example.ui.i18n.AppLocale.wheelSlotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang)} will be cleared and marked empty.",
+                        "Los datos registrados en ${com.example.ui.i18n.AppLocale.wheelSlotFullLabel(slotKey.axleIndex, slotKey.slotCode, lang)} se borrarán y volverá a \"Sin registro\"."
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -2065,12 +2497,12 @@ private fun WheelPositionEditSheet(
                         onDelete()
                     }
                 ) {
-                    Text("Excluir")
+                    Text(com.example.ui.i18n.tr("Excluir", "Delete", "Eliminar"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancelar")
+                    Text(com.example.ui.i18n.tr("Cancelar", "Cancel", "Cancelar"))
                 }
             }
         )

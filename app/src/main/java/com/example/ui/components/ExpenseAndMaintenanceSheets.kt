@@ -82,6 +82,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.data.model.OdometerValidator
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 
 enum class TirePanelMode(val label: String) {
     PNEUS("PNEUS"),
@@ -133,6 +136,7 @@ fun ExpenseFormSheet(
     onSave: (ExpenseEntity) -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
+    val lang = LocalAppLanguage.current
     val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedTruckId = remember(existingExpense, defaultTripId, defaultTruckId, trucks, trips) {
@@ -238,19 +242,19 @@ fun ExpenseFormSheet(
         ) {
             Text(
                 text = when {
-                    fuelingMode && existingExpense == null -> "Novo Abastecimento"
-                    fuelingMode -> "Editar Abastecimento"
-                    existingExpense == null -> "Nova Despesa"
-                    else -> "Editar Despesa"
+                    fuelingMode && existingExpense == null -> tr("Novo Abastecimento", "New Fueling", "Nuevo Abastecimiento")
+                    fuelingMode -> tr("Editar Abastecimento", "Edit Fueling", "Editar Abastecimiento")
+                    existingExpense == null -> tr("Nova Despesa", "New Expense", "Nuevo Gasto")
+                    else -> tr("Editar Despesa", "Edit Expense", "Editar Gasto")
                 },
                 style = MaterialTheme.typography.headlineSmall
             )
 
             val activeCategoryLabel = when {
                 selectedCustomCategory.isNotBlank() -> selectedCustomCategory
-                category == ExpenseCategory.COMBUSTIVEL -> "Abastecimento"
-                isDriverMode && category == ExpenseCategory.DIARIA -> "Gorjeta"
-                else -> category.label
+                category == ExpenseCategory.COMBUSTIVEL -> tr("Abastecimento", "Fueling", "Abastecimiento")
+                isDriverMode && category == ExpenseCategory.DIARIA -> tr("Gorjeta", "Tip", "Propina")
+                else -> AppLocale.expenseCategoryLabel(category, lang)
             }
             val activeCategoryIcon = if (selectedCustomCategory.isNotBlank()) Icons.Rounded.Label else categoryIcon(category)
             val activeCategoryTint = if (selectedCustomCategory.isNotBlank()) MaterialTheme.colorScheme.primary else categoryColor(category)
@@ -288,7 +292,7 @@ fun ExpenseFormSheet(
                         )
                         Column {
                             Text(
-                                text = "Categoria",
+                                text = tr("Categoria", "Category", "Categoría"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -303,7 +307,7 @@ fun ExpenseFormSheet(
                     }
                     Icon(
                         imageVector = Icons.Rounded.ArrowDropDown,
-                        contentDescription = "Selecionar categoria",
+                        contentDescription = tr("Selecionar categoria", "Select category", "Seleccionar categoría"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -314,10 +318,10 @@ fun ExpenseFormSheet(
                     OutlinedTextField(
                         value = odoText,
                         onValueChange = { odoText = it.filter { ch -> ch.isDigit() || ch == '.' }; errorMsg = null },
-                        label = { Text("Quilometragem / Odômetro (km)") },
+                        label = { Text(tr("Quilometragem / Odômetro (km)", "Odometer (km)", "Odómetro (km)")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                         modifier = Modifier.fillMaxWidth().testTag("expense_odometer_input")
                     )
                     LastOdometerHint(lastKm = effectiveLastKm)
@@ -347,11 +351,11 @@ fun ExpenseFormSheet(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it; errorMsg = null },
-                    label = { Text("Valor (R$)") },
+                    label = { Text(tr("Valor (R$)", "Amount ($)", "Monto ($)")) },
                     placeholder = { Text("0,00") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.fillMaxWidth().testTag("expense_amount_input")
                 )
 
@@ -359,10 +363,10 @@ fun ExpenseFormSheet(
                     OutlinedTextField(
                         value = odoText,
                         onValueChange = { odoText = it.filter { ch -> ch.isDigit() || ch == '.' }; errorMsg = null },
-                        label = { Text("Odômetro (km)") },
+                        label = { Text(tr("Odômetro (km)", "Odometer (km)", "Odómetro (km)")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                         modifier = Modifier.fillMaxWidth().testTag("expense_odometer_input")
                     )
                     LastOdometerHint(lastKm = effectiveLastKm)
@@ -396,10 +400,10 @@ fun ExpenseFormSheet(
                 base.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
             }
             SelectableCatalogField(
-                label = if (fuelingMode) "Posto" else "Descrição / Local",
+                label = if (fuelingMode) tr("Posto", "Gas Station", "Estación") else tr("Descrição / Local", "Description / Place", "Descripción / Lugar"),
                 value = description,
-                placeholder = if (fuelingMode) "Selecionar ou cadastrar posto" else "Pedágio, estacionamento, local...",
-                dialogTitle = if (fuelingMode) "Postos cadastrados" else "Descrição / Local",
+                placeholder = if (fuelingMode) tr("Selecionar ou cadastrar posto", "Select or add station", "Seleccionar o registrar estación") else tr("Pedágio, estacionamento, local...", "Toll, parking, place...", "Peaje, estacionamiento, lugar..."),
+                dialogTitle = if (fuelingMode) tr("Postos cadastrados", "Saved gas stations", "Estaciones guardadas") else tr("Descrição / Local", "Description / Place", "Descripción / Lugar"),
                 options = descOptions,
                 onValueSelected = { description = it },
                 onRegisterNew = { newName ->
@@ -415,7 +419,7 @@ fun ExpenseFormSheet(
 
             if (availableTrips.isNotEmpty()) {
                 val activeTripLabel = availableTrips.firstOrNull { it.id == selectedTripId }
-                    ?.let { "${it.origin} → ${it.destination}" } ?: "Geral do caminhão"
+                    ?.let { "${it.origin} → ${it.destination}" } ?: tr("Geral do caminhão", "Truck general", "General del camión")
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(12.dp),
@@ -439,7 +443,7 @@ fun ExpenseFormSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Vincular à Viagem (opcional)",
+                                text = tr("Vincular à Viagem (opcional)", "Link to Trip (optional)", "Vincular a Viaje (opcional)"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -453,7 +457,7 @@ fun ExpenseFormSheet(
                         }
                         Icon(
                             imageVector = Icons.Rounded.ArrowDropDown,
-                            contentDescription = "Selecionar viagem",
+                            contentDescription = tr("Selecionar viagem", "Select trip", "Seleccionar viaje"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -461,13 +465,13 @@ fun ExpenseFormSheet(
             }
 
             DateSelectorField(
-                label = if (fuelingMode) "Data do Abastecimento" else "Data da Despesa",
+                label = if (fuelingMode) tr("Data do Abastecimento", "Fueling Date", "Fecha del Abastecimiento") else tr("Data da Despesa", "Expense Date", "Fecha del Gasto"),
                 dateMillis = dateMillis,
                 onDateSelected = { dateMillis = it }
             )
 
             TimeSelectorField(
-                label = if (fuelingMode) "Hora do Abastecimento" else "Hora",
+                label = if (fuelingMode) tr("Hora do Abastecimento", "Fueling Time", "Hora del Abastecimiento") else tr("Hora", "Time", "Hora"),
                 timeMillis = dateMillis,
                 onTimeSelected = { dateMillis = it }
             )
@@ -475,9 +479,10 @@ fun ExpenseFormSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Observação (opcional)") },
+                label = { Text(tr("Observação (opcional)", "Notes (optional)", "Observación (opcional)")) },
                 maxLines = 2,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().testTag("expense_notes_input")
             )
 
@@ -507,7 +512,7 @@ fun ExpenseFormSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
@@ -527,13 +532,13 @@ fun ExpenseFormSheet(
                             val totalAmt = entries.sumOf { it.totalValue }
                             val totalLit = entries.sumOf { it.liters }
                             when {
-                                selectedTruckId == 0 -> errorMsg = "Cadastre uma placa em Perfis."
-                                odoVal == null || odoVal < 0L -> errorMsg = "Informe a quilometragem do abastecimento."
+                                selectedTruckId == 0 -> errorMsg = AppLocale.tr(lang, "Cadastre uma placa em Perfis.", "Register a truck in Profiles.", "Registre una placa en Perfiles.")
+                                odoVal == null || odoVal < 0L -> errorMsg = AppLocale.tr(lang, "Informe a quilometragem do abastecimento.", "Enter the fueling odometer.", "Ingrese el kilometraje del abastecimiento.")
                                 odoConflict != null -> errorMsg = odoConflict
-                                entries.isEmpty() || totalAmt <= 0.0 -> errorMsg = "Informe valor e litros de pelo menos um combustível."
+                                entries.isEmpty() || totalAmt <= 0.0 -> errorMsg = AppLocale.tr(lang, "Informe valor e litros de pelo menos um combustível.", "Enter amount and liters for at least one fuel.", "Ingrese monto y litros de al menos un combustible.")
                                 else -> {
                                     val fuelSummary = entries.joinToString(", ") { it.fuelType }
-                                    val desc = description.trim().ifBlank { "Abastecimento ($fuelSummary)" }
+                                    val desc = description.trim().ifBlank { "${AppLocale.tr(lang, "Abastecimento", "Fueling", "Abastecimiento")} ($fuelSummary)" }
                                     val entity = (existingExpense ?: ExpenseEntity(
                                         truckId = selectedTruckId,
                                         category = ExpenseCategory.COMBUSTIVEL,
@@ -559,9 +564,9 @@ fun ExpenseFormSheet(
                         } else {
                             val amount = parseDecimalInput(amountText)
                             when {
-                                selectedTruckId == 0 -> errorMsg = "Cadastre uma placa em Perfis."
-                                amount == null || amount <= 0.0 -> errorMsg = "Informe um valor válido maior que zero."
-                                odoVal == null || odoVal < 0L -> errorMsg = "Informe o odômetro (km) da despesa."
+                                selectedTruckId == 0 -> errorMsg = AppLocale.tr(lang, "Cadastre uma placa em Perfis.", "Register a truck in Profiles.", "Registre una placa en Perfiles.")
+                                amount == null || amount <= 0.0 -> errorMsg = AppLocale.tr(lang, "Informe um valor válido maior que zero.", "Enter a valid amount greater than zero.", "Ingrese un monto válido mayor que cero.")
+                                odoVal == null || odoVal < 0L -> errorMsg = AppLocale.tr(lang, "Informe o odômetro (km) da despesa.", "Enter the expense odometer (km).", "Ingrese el odómetro (km) del gasto.")
                                 odoConflict != null -> errorMsg = odoConflict
                                 else -> {
                                     val customLabel = if (category == ExpenseCategory.OUTROS) {
@@ -596,7 +601,7 @@ fun ExpenseFormSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.3f).height(48.dp).testTag("save_expense_button")
                 ) {
-                    Text(if (fuelingMode) "SALVAR" else "Salvar Despesa")
+                    Text(if (fuelingMode) tr("SALVAR", "SAVE", "GUARDAR") else tr("Salvar Despesa", "Save Expense", "Guardar Gasto"))
                 }
             }
 
@@ -612,7 +617,7 @@ fun ExpenseFormSheet(
                 ) {
                     Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (fuelingMode) "Excluir Abastecimento" else "Excluir Despesa")
+                    Text(if (fuelingMode) tr("Excluir Abastecimento", "Delete Fueling", "Eliminar Abastecimiento") else tr("Excluir Despesa", "Delete Expense", "Eliminar Gasto"))
                 }
             }
         }
@@ -621,7 +626,7 @@ fun ExpenseFormSheet(
     if (showCategoryPicker) {
         AlertDialog(
             onDismissRequest = { showCategoryPicker = false },
-            title = { Text("Categoria da despesa") },
+            title = { Text(tr("Categoria da despesa", "Expense category", "Categoría del gasto")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -637,9 +642,9 @@ fun ExpenseFormSheet(
                         .forEach { cat ->
                             val isSelected = selectedCustomCategory.isBlank() && category == cat
                             val catDisplayName = when {
-                                cat == ExpenseCategory.COMBUSTIVEL -> "Abastecimento"
-                                isDriverMode && cat == ExpenseCategory.DIARIA -> "Gorjeta"
-                                else -> cat.label
+                                cat == ExpenseCategory.COMBUSTIVEL -> tr("Abastecimento", "Fueling", "Abastecimiento")
+                                isDriverMode && cat == ExpenseCategory.DIARIA -> tr("Gorjeta", "Tip", "Propina")
+                                else -> AppLocale.expenseCategoryLabel(cat, lang)
                             }
                             Surface(
                                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
@@ -683,7 +688,7 @@ fun ExpenseFormSheet(
                                     if (isSelected) {
                                         Icon(
                                             Icons.Rounded.Check,
-                                            contentDescription = "Selecionada",
+                                            contentDescription = tr("Selecionada", "Selected", "Seleccionada"),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -694,7 +699,7 @@ fun ExpenseFormSheet(
                     if (customCategories.isNotEmpty()) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         Text(
-                            text = "Categorias cadastradas",
+                            text = tr("Categorias cadastradas", "Saved categories", "Categorías registradas"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp)
@@ -742,7 +747,7 @@ fun ExpenseFormSheet(
                                     if (isSelected) {
                                         Icon(
                                             Icons.Rounded.Check,
-                                            contentDescription = "Selecionada",
+                                            contentDescription = tr("Selecionada", "Selected", "Seleccionada"),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -765,14 +770,14 @@ fun ExpenseFormSheet(
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Cadastrar / Gerenciar")
+                        Text(tr("Cadastrar / Gerenciar", "Add / Manage", "Agregar / Gestionar"))
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showCategoryPicker = false }) {
-                    Text("Fechar")
+                    Text(tr("Fechar", "Close", "Cerrar"))
                 }
             }
         )
@@ -781,7 +786,7 @@ fun ExpenseFormSheet(
     if (showTripPicker) {
         AlertDialog(
             onDismissRequest = { showTripPicker = false },
-            title = { Text("Vincular à Viagem") },
+            title = { Text(tr("Vincular à Viagem", "Link to Trip", "Vincular a Viaje")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -803,7 +808,7 @@ fun ExpenseFormSheet(
                             }
                     ) {
                         Text(
-                            text = "Geral do caminhão",
+                            text = tr("Geral do caminhão", "Truck general", "General del camión"),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (isGeneral) FontWeight.Bold else FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
@@ -836,7 +841,7 @@ fun ExpenseFormSheet(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showTripPicker = false }) {
-                    Text("Fechar")
+                    Text(tr("Fechar", "Close", "Cerrar"))
                 }
             }
         )
@@ -868,11 +873,11 @@ fun ExpenseFormSheet(
 
     if (showFuelTypeManager) {
         SimpleCatalogManagerDialog(
-            title = "Tipos de combustível",
-            description = "Cadastre, edite ou exclua combustíveis para usar no lançamento de abastecimentos.",
-            inputLabel = "Nome do combustível",
-            placeholder = "Ex: Diesel Aditivado",
-            emptyMessage = "Nenhum tipo personalizado cadastrado ainda.",
+            title = tr("Tipos de combustível", "Fuel types", "Tipos de combustible"),
+            description = tr("Cadastre, edite ou exclua combustíveis para usar no lançamento de abastecimentos.", "Add, edit, or delete fuel types for fueling records.", "Registre, edite o elimine combustibles para los abastecimientos."),
+            inputLabel = tr("Nome do combustível", "Fuel name", "Nombre del combustible"),
+            placeholder = tr("Ex: Diesel Aditivado", "E.g.: Additive Diesel", "Ej: Diésel Aditivado"),
+            emptyMessage = tr("Nenhum tipo personalizado cadastrado ainda.", "No custom types registered yet.", "Aún no hay tipos personalizados."),
             itemIcon = Icons.Rounded.LocalGasStation,
             items = savedFuelTypes.map { SimpleCatalogItem(it.id, it.name) },
             builtInDefaults = DEFAULT_FUEL_TYPES,
@@ -918,13 +923,15 @@ fun CustomCategoryManagerDialog(
     onUpdateCategory: (CustomExpenseCategoryEntity, String) -> Unit = { _, _ -> },
     onDeleteCategory: (CustomExpenseCategoryEntity) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val focusManager = LocalFocusManager.current
     var nameText by remember { mutableStateOf("") }
     var editingCategory by remember { mutableStateOf<CustomExpenseCategoryEntity?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Categorias de despesa") },
+        title = { Text(tr("Categorias de despesa", "Expense categories", "Categorías de gasto")) },
         text = {
             Column(
                 modifier = Modifier
@@ -933,7 +940,7 @@ fun CustomCategoryManagerDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "Crie, edite ou exclua tipos de despesa (ex: Borracharia, Estacionamento, Chapa/Descarga).",
+                    tr("Crie, edite ou exclua tipos de despesa (ex: Borracharia, Estacionamento, Chapa/Descarga).", "Create, edit, or delete expense types (e.g. Tire shop, Parking, Unloading).", "Cree, edite o elimine tipos de gasto (ej: Gomería, Estacionamiento, Descarga)."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -943,10 +950,11 @@ fun CustomCategoryManagerDialog(
                         nameText = it
                         errorMsg = null
                     },
-                    label = { Text(if (editingCategory == null) "Nome da categoria" else "Novo nome da categoria") },
-                    placeholder = { Text("Ex: Borracharia") },
+                    label = { Text(if (editingCategory == null) tr("Nome da categoria", "Category name", "Nombre de categoría") else tr("Novo nome da categoria", "New category name", "Nuevo nombre")) },
+                    placeholder = { Text(tr("Ex: Borracharia", "E.g.: Tire shop", "Ej: Gomería")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     isError = errorMsg != null,
                     supportingText = errorMsg?.let { msg -> { Text(msg) } },
                     modifier = Modifier
@@ -967,7 +975,7 @@ fun CustomCategoryManagerDialog(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Text("Cancelar")
+                            Text(tr("Cancelar", "Cancel", "Cancelar"))
                         }
                     }
                     Button(
@@ -981,9 +989,9 @@ fun CustomCategoryManagerDialog(
                                 it.id != currentEditing?.id && it.name.equals(trimmed, ignoreCase = true)
                             }
                             when {
-                                trimmed.isBlank() -> errorMsg = "Informe um nome para a categoria."
-                                trimmed.length > 28 -> errorMsg = "Use até 28 caracteres."
-                                existsBuiltIn || existsCustom -> errorMsg = "Essa categoria já existe."
+                                trimmed.isBlank() -> errorMsg = AppLocale.tr(lang, "Informe um nome para a categoria.", "Enter a category name.", "Ingrese un nombre para la categoría.")
+                                trimmed.length > 28 -> errorMsg = AppLocale.tr(lang, "Use até 28 caracteres.", "Use up to 28 characters.", "Use hasta 28 caracteres.")
+                                existsBuiltIn || existsCustom -> errorMsg = AppLocale.tr(lang, "Essa categoria já existe.", "This category already exists.", "Esa categoría ya existe.")
                                 currentEditing != null -> {
                                     onUpdateCategory(currentEditing, trimmed)
                                     editingCategory = null
@@ -1009,13 +1017,13 @@ fun CustomCategoryManagerDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (editingCategory == null) "Adicionar Categoria" else "Salvar Alteração")
+                        Text(if (editingCategory == null) tr("Adicionar Categoria", "Add Category", "Agregar Categoría") else tr("Salvar Alteração", "Save Changes", "Guardar Cambio"))
                     }
                 }
 
                 if (customCategories.isNotEmpty()) {
                     Text(
-                        "Suas categorias (${customCategories.size})",
+                        tr("Suas categorias (${customCategories.size})", "Your categories (${customCategories.size})", "Tus categorías (${customCategories.size})"),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1057,7 +1065,7 @@ fun CustomCategoryManagerDialog(
                                         }) {
                                             Icon(
                                                 Icons.Rounded.Edit,
-                                                contentDescription = "Editar categoria ${cat.name}",
+                                                contentDescription = tr("Editar categoria ${cat.name}", "Edit category ${cat.name}", "Editar categoría ${cat.name}"),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -1071,7 +1079,7 @@ fun CustomCategoryManagerDialog(
                                         }) {
                                             Icon(
                                                 Icons.Rounded.DeleteOutline,
-                                                contentDescription = "Excluir categoria ${cat.name}",
+                                                contentDescription = tr("Excluir categoria ${cat.name}", "Delete category ${cat.name}", "Eliminar categoría ${cat.name}"),
                                                 tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -1087,19 +1095,16 @@ fun CustomCategoryManagerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )
 }
 
 private val BUILT_IN_MAINTENANCE_CATEGORIES = listOf(
-    "Preventiva",
-    "Corretiva",
     "Pneus",
     "Revisão de rodas",
     "Elétrica",
-    "Freios",
     "Óleo e Filtros"
 )
 
@@ -1111,13 +1116,15 @@ fun MaintenanceCategoryManagerDialog(
     onUpdateCategory: (CustomMaintenanceCategoryEntity, String) -> Unit,
     onDeleteCategory: (CustomMaintenanceCategoryEntity) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val focusManager = LocalFocusManager.current
     var nameText by remember { mutableStateOf("") }
     var editingCategory by remember { mutableStateOf<CustomMaintenanceCategoryEntity?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Categorias de manutenção") },
+        title = { Text(tr("Categorias de manutenção", "Maintenance categories", "Categorías de mantenimiento")) },
         text = {
             Column(
                 modifier = Modifier
@@ -1126,7 +1133,7 @@ fun MaintenanceCategoryManagerDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "Crie, edite ou exclua categorias de manutenção (ex: Suspensão, Caixa de Câmbio, Funilaria).",
+                    tr("Crie, edite ou exclua categorias de manutenção (ex: Suspensão, Caixa de Câmbio, Funilaria).", "Create, edit, or delete maintenance categories (e.g. Suspension, Gearbox, Bodywork).", "Cree, edite o elimine categorías de mantenimiento (ej: Suspensión, Caja, Chapería)."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1136,10 +1143,11 @@ fun MaintenanceCategoryManagerDialog(
                         nameText = it
                         errorMsg = null
                     },
-                    label = { Text(if (editingCategory == null) "Nome da categoria" else "Novo nome da categoria") },
-                    placeholder = { Text("Ex: Suspensão") },
+                    label = { Text(if (editingCategory == null) tr("Nome da categoria", "Category name", "Nombre de categoría") else tr("Novo nome da categoria", "New category name", "Nuevo nombre")) },
+                    placeholder = { Text(tr("Ex: Suspensão", "E.g.: Suspension", "Ej: Suspensión")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     isError = errorMsg != null,
                     supportingText = errorMsg?.let { msg -> { Text(msg) } },
                     modifier = Modifier
@@ -1160,7 +1168,7 @@ fun MaintenanceCategoryManagerDialog(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Text("Cancelar")
+                            Text(tr("Cancelar", "Cancel", "Cancelar"))
                         }
                     }
                     Button(
@@ -1174,9 +1182,9 @@ fun MaintenanceCategoryManagerDialog(
                                 it.id != currentEditing?.id && it.name.equals(trimmed, ignoreCase = true)
                             }
                             when {
-                                trimmed.isBlank() -> errorMsg = "Informe um nome para a categoria."
-                                trimmed.length > 28 -> errorMsg = "Use até 28 caracteres."
-                                existsBuiltIn || existsCustom -> errorMsg = "Essa categoria já existe."
+                                trimmed.isBlank() -> errorMsg = AppLocale.tr(lang, "Informe um nome para a categoria.", "Enter a category name.", "Ingrese un nombre para la categoría.")
+                                trimmed.length > 28 -> errorMsg = AppLocale.tr(lang, "Use até 28 caracteres.", "Use up to 28 characters.", "Use hasta 28 caracteres.")
+                                existsBuiltIn || existsCustom -> errorMsg = AppLocale.tr(lang, "Essa categoria já existe.", "This category already exists.", "Esa categoría ya existe.")
                                 currentEditing != null -> {
                                     onUpdateCategory(currentEditing, trimmed)
                                     editingCategory = null
@@ -1202,13 +1210,13 @@ fun MaintenanceCategoryManagerDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (editingCategory == null) "Adicionar Categoria" else "Salvar Alteração")
+                        Text(if (editingCategory == null) tr("Adicionar Categoria", "Add Category", "Agregar Categoría") else tr("Salvar Alteração", "Save Changes", "Guardar Cambio"))
                     }
                 }
 
                 if (customCategories.isNotEmpty()) {
                     Text(
-                        "Suas categorias (${customCategories.size})",
+                        tr("Suas categorias (${customCategories.size})", "Your categories (${customCategories.size})", "Tus categorías (${customCategories.size})"),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1250,7 +1258,7 @@ fun MaintenanceCategoryManagerDialog(
                                         }) {
                                             Icon(
                                                 Icons.Rounded.Edit,
-                                                contentDescription = "Editar categoria ${cat.name}",
+                                                contentDescription = tr("Editar categoria ${cat.name}", "Edit category ${cat.name}", "Editar categoría ${cat.name}"),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -1264,7 +1272,7 @@ fun MaintenanceCategoryManagerDialog(
                                         }) {
                                             Icon(
                                                 Icons.Rounded.DeleteOutline,
-                                                contentDescription = "Excluir categoria ${cat.name}",
+                                                contentDescription = tr("Excluir categoria ${cat.name}", "Delete category ${cat.name}", "Eliminar categoría ${cat.name}"),
                                                 tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -1280,7 +1288,7 @@ fun MaintenanceCategoryManagerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )
@@ -1293,6 +1301,8 @@ fun SavedPlacesManagerDialog(
     onSavePlace: (SavedPlaceEntity) -> Unit,
     onDeletePlace: (SavedPlaceEntity) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val focusManager = LocalFocusManager.current
     var nameText by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf(PlaceType.POSTO) }
     var editingPlace by remember { mutableStateOf<SavedPlaceEntity?>(null) }
@@ -1300,7 +1310,7 @@ fun SavedPlacesManagerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Locais e Estabelecimentos") },
+        title = { Text(tr("Locais e Estabelecimentos", "Places & Stations", "Lugares y Establecimientos")) },
         text = {
             Column(
                 modifier = Modifier
@@ -1309,7 +1319,7 @@ fun SavedPlacesManagerDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "Cadastre e edite postos, mecânicas, borracharias e pedágios para seleção rápida ao lançar despesas e manutenções.",
+                    tr("Cadastre e edite postos, mecânicas, borracharias e pedágios para seleção rápida ao lançar despesas e manutenções.", "Add and edit gas stations, mechanics, tire shops, and tolls for quick selection.", "Registre y edite estaciones, talleres, gomerías y peajes para selección rápida."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1321,7 +1331,7 @@ fun SavedPlacesManagerDialog(
                         FilterChip(
                             selected = selectedType == type,
                             onClick = { selectedType = type },
-                            label = { Text(type.label) }
+                            label = { Text(AppLocale.placeTypeLabel(type, lang)) }
                         )
                     }
                 }
@@ -1331,10 +1341,11 @@ fun SavedPlacesManagerDialog(
                         nameText = it
                         errorMsg = null
                     },
-                    label = { Text(if (editingPlace == null) "Nome do local" else "Editar nome do local") },
-                    placeholder = { Text("Ex: Posto Graal, Oficina Central") },
+                    label = { Text(if (editingPlace == null) tr("Nome do local", "Place name", "Nombre del lugar") else tr("Editar nome do local", "Edit place name", "Editar nombre")) },
+                    placeholder = { Text(tr("Ex: Posto Graal, Oficina Central", "E.g.: Shell Station, Central Shop", "Ej: Estación Central, Taller")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     isError = errorMsg != null,
                     supportingText = errorMsg?.let { msg -> { Text(msg) } },
                     modifier = Modifier
@@ -1356,7 +1367,7 @@ fun SavedPlacesManagerDialog(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Text("Cancelar")
+                            Text(tr("Cancelar", "Cancel", "Cancelar"))
                         }
                     }
                     Button(
@@ -1369,9 +1380,9 @@ fun SavedPlacesManagerDialog(
                                     it.type == selectedType
                             }
                             when {
-                                trimmed.isBlank() -> errorMsg = "Informe o nome do local."
-                                trimmed.length > 48 -> errorMsg = "Use até 48 caracteres."
-                                duplicate -> errorMsg = "Esse local já está cadastrado."
+                                trimmed.isBlank() -> errorMsg = AppLocale.tr(lang, "Informe o nome do local.", "Enter the place name.", "Ingrese el nombre del lugar.")
+                                trimmed.length > 48 -> errorMsg = AppLocale.tr(lang, "Use até 48 caracteres.", "Use up to 48 characters.", "Use hasta 48 caracteres.")
+                                duplicate -> errorMsg = AppLocale.tr(lang, "Esse local já está cadastrado.", "This place is already registered.", "Este lugar ya está registrado.")
                                 else -> {
                                     onSavePlace(
                                         (current ?: SavedPlaceEntity(name = "", type = selectedType)).copy(
@@ -1397,13 +1408,13 @@ fun SavedPlacesManagerDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (editingPlace == null) "Adicionar Local" else "Salvar Alteração")
+                        Text(if (editingPlace == null) tr("Adicionar Local", "Add Place", "Agregar Lugar") else tr("Salvar Alteração", "Save Changes", "Guardar Cambio"))
                     }
                 }
 
                 if (places.isNotEmpty()) {
                     Text(
-                        "Locais cadastrados (${places.size})",
+                        tr("Locais cadastrados (${places.size})", "Saved places (${places.size})", "Lugares registrados (${places.size})"),
                         style = MaterialTheme.typography.labelLarge
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1438,7 +1449,7 @@ fun SavedPlacesManagerDialog(
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Text(
-                                                place.type.label,
+                                                AppLocale.placeTypeLabel(place.type, lang),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1453,7 +1464,7 @@ fun SavedPlacesManagerDialog(
                                         }) {
                                             Icon(
                                                 Icons.Rounded.Edit,
-                                                contentDescription = "Editar local ${place.name}",
+                                                contentDescription = tr("Editar local ${place.name}", "Edit place ${place.name}", "Editar lugar ${place.name}"),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -1467,7 +1478,7 @@ fun SavedPlacesManagerDialog(
                                         }) {
                                             Icon(
                                                 Icons.Rounded.DeleteOutline,
-                                                contentDescription = "Excluir local ${place.name}",
+                                                contentDescription = tr("Excluir local ${place.name}", "Delete place ${place.name}", "Eliminar lugar ${place.name}"),
                                                 tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -1483,7 +1494,7 @@ fun SavedPlacesManagerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )
@@ -1495,18 +1506,21 @@ fun MaintenancePlanSheet(
     trucks: List<TruckEntity>,
     defaultTruckId: Int?,
     existingPlan: MaintenancePlanEntity? = null,
+    initialTitle: String = "",
     lastRecordedOdometerKm: Long? = null,
     recentServiceTitles: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (MaintenancePlanEntity) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedTruckId = remember(existingPlan, defaultTruckId, trucks) {
         existingPlan?.truckId ?: defaultTruckId ?: trucks.firstOrNull()?.id ?: 0
     }
     val selectedTruck = trucks.firstOrNull { it.id == selectedTruckId }
 
-    var title by remember { mutableStateOf(existingPlan?.title ?: "") }
+    var title by remember { mutableStateOf(existingPlan?.title ?: initialTitle) }
     var intervalText by remember { mutableStateOf(existingPlan?.intervalKm?.toString() ?: "20000") }
     var lastDoneText by remember {
         mutableStateOf(existingPlan?.lastDoneKm?.toString() ?: "")
@@ -1536,22 +1550,22 @@ fun MaintenancePlanSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (existingPlan == null) "Novo Plano Preventivo" else "Editar Plano Preventivo",
+                text = if (existingPlan == null) tr("Novo Plano Preventivo", "New Preventive Plan", "Nuevo Plan Preventivo") else tr("Editar Plano Preventivo", "Edit Preventive Plan", "Editar Plan Preventivo"),
                 style = MaterialTheme.typography.headlineSmall
             )
 
             SelectableCatalogField(
-                label = "Serviço",
+                label = tr("Serviço", "Service", "Servicio"),
                 value = title,
-                placeholder = "Ex: Troca de Óleo, Filtros",
-                dialogTitle = "Serviço do plano",
+                placeholder = tr("Ex: Troca de Óleo, Filtros", "E.g.: Oil change, Filters", "Ej: Cambio de aceite, Filtros"),
+                dialogTitle = tr("Serviço do plano", "Plan service", "Servicio del plan"),
                 options = recentServiceTitles,
                 onValueSelected = { title = it; errorMsg = null },
                 onRegisterNew = { title = it; errorMsg = null },
                 testTag = "plan_title_input"
             )
 
-            Text("Intervalo Rápido (km)", style = MaterialTheme.typography.labelMedium)
+            Text(tr("Intervalo Rápido (km)", "Quick Interval (km)", "Intervalo Rápido (km)"), style = MaterialTheme.typography.labelMedium)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1569,18 +1583,20 @@ fun MaintenancePlanSheet(
                 OutlinedTextField(
                     value = intervalText,
                     onValueChange = { intervalText = it.filter(Char::isDigit) },
-                    label = { Text("Intervalo (km)") },
+                    label = { Text(tr("Intervalo (km)", "Interval (km)", "Intervalo (km)")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(1f)
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     OutlinedTextField(
                         value = lastDoneText,
                         onValueChange = { lastDoneText = it.filter(Char::isDigit) },
-                        label = { Text("Última troca (km)") },
+                        label = { Text(tr("Última troca (km)", "Last done (km)", "Último cambio (km)")) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                         modifier = Modifier.fillMaxWidth()
                     )
                     LastOdometerHint(lastKm = lastRecordedOdometerKm ?: selectedTruck?.currentOdometerKm)
@@ -1590,9 +1606,10 @@ fun MaintenancePlanSheet(
             OutlinedTextField(
                 value = estCostText,
                 onValueChange = { estCostText = it },
-                label = { Text("Custo estimado (R$ - opcional)") },
+                label = { Text(tr("Custo estimado (R$ - opcional)", "Estimated cost (optional)", "Costo estimado (opcional)")) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1603,11 +1620,11 @@ fun MaintenancePlanSheet(
                 )
                 Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Lembrar por data", style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Lembrar por data", "Remind by date", "Recordar por fecha"), style = MaterialTheme.typography.bodyMedium)
             }
             if (useDate) {
                 DateSelectorField(
-                    label = "Data prevista do aviso",
+                    label = tr("Data prevista do aviso", "Planned reminder date", "Fecha prevista del aviso"),
                     dateMillis = dueDateMillis,
                     onDateSelected = { dueDateMillis = it }
                 )
@@ -1616,8 +1633,10 @@ fun MaintenancePlanSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Peças / Observações") },
+                label = { Text(tr("Peças / Observações", "Parts / Notes", "Repuestos / Observaciones")) },
                 maxLines = 2,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1634,16 +1653,16 @@ fun MaintenancePlanSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
                         val interval = parseLongInput(intervalText) ?: 0L
                         val lastDone = parseLongInput(lastDoneText) ?: 0L
                         when {
-                            selectedTruckId == 0 -> errorMsg = "Selecione um caminhão."
-                            title.isBlank() -> errorMsg = "Informe o nome do serviço."
-                            interval <= 0L -> errorMsg = "Informe um intervalo maior que zero."
+                            selectedTruckId == 0 -> errorMsg = AppLocale.tr(lang, "Selecione um caminhão.", "Select a truck.", "Seleccione un camión.")
+                            title.isBlank() -> errorMsg = AppLocale.tr(lang, "Informe o nome do serviço.", "Enter the service name.", "Ingrese el nombre del servicio.")
+                            interval <= 0L -> errorMsg = AppLocale.tr(lang, "Informe um intervalo maior que zero.", "Enter an interval greater than zero.", "Ingrese un intervalo mayor que cero.")
                             else -> {
                                 val entity = (existingPlan ?: MaintenancePlanEntity(
                                     truckId = selectedTruckId,
@@ -1666,7 +1685,7 @@ fun MaintenancePlanSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.3f).height(48.dp).testTag("save_plan_button")
                 ) {
-                    Text("Salvar Plano")
+                    Text(tr("Salvar Plano", "Save Plan", "Guardar Plan"))
                 }
             }
         }
@@ -1696,9 +1715,11 @@ fun RegisterServiceSheet(
     onSavePlace: (SavedPlaceEntity) -> Unit = {},
     onDeletePlace: (SavedPlaceEntity) -> Unit = {},
     onOpenTiresForService: ((ServiceFormDraft, TirePanelMode) -> Unit)? = null,
+    onOpenPlanForService: ((ServiceFormDraft) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (MaintenanceRecordEntity, MaintenancePlanEntity?, Boolean) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedTruckId = remember(existingRecord, planToComplete, initialDraft, defaultTripId, defaultTruckId, trucks, trips) {
@@ -1775,15 +1796,15 @@ fun RegisterServiceSheet(
         ) {
             Text(
                 text = when {
-                    existingRecord != null -> "Editar Manutenção"
-                    planToComplete != null -> "Concluir Manutenção"
-                    else -> "Registrar Serviço"
+                    existingRecord != null -> tr("Editar Manutenção", "Edit Maintenance", "Editar Mantenimiento")
+                    planToComplete != null -> tr("Concluir Manutenção", "Complete Maintenance", "Completar Mantenimiento")
+                    else -> tr("Registrar Serviço", "Log Service", "Registrar Servicio")
                 },
                 style = MaterialTheme.typography.headlineSmall
             )
             if (planToComplete != null && selectedTruck != null) {
                 Text(
-                    "Irá reiniciar o ciclo de ${formatKm(planToComplete.intervalKm)} para ${selectedTruck.name}.",
+                    tr("Irá reiniciar o ciclo de ${formatKm(planToComplete.intervalKm)} para ${selectedTruck.name}.", "Will reset the ${formatKm(planToComplete.intervalKm)} cycle for ${selectedTruck.name}.", "Reiniciará el ciclo de ${formatKm(planToComplete.intervalKm)} para ${selectedTruck.name}."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium
@@ -1824,12 +1845,12 @@ fun RegisterServiceSheet(
                         )
                         Column {
                             Text(
-                                text = "Categoria de manutenção",
+                                text = tr("Categoria de manutenção", "Maintenance category", "Categoría de mantenimiento"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = categoryLabel.ifBlank { "Selecionar categoria" },
+                                text = if (categoryLabel.isBlank()) tr("Selecionar categoria", "Select category", "Seleccionar categoría") else AppLocale.maintenanceCategoryLabel(categoryLabel, lang),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -1839,7 +1860,7 @@ fun RegisterServiceSheet(
                     }
                     Icon(
                         imageVector = Icons.Rounded.ArrowDropDown,
-                        contentDescription = "Selecionar categoria de manutenção",
+                        contentDescription = tr("Selecionar categoria de manutenção", "Select maintenance category", "Seleccionar categoría de mantenimiento"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1847,7 +1868,7 @@ fun RegisterServiceSheet(
 
             if (!isDriverMode && availableTrips.isNotEmpty()) {
                 val activeTripLabel = availableTrips.firstOrNull { it.id == selectedTripId }
-                    ?.let { "${it.origin} → ${it.destination}" } ?: "Geral do caminhão"
+                    ?.let { "${it.origin} → ${it.destination}" } ?: tr("Geral do caminhão", "Truck general", "General del camión")
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(12.dp),
@@ -1871,7 +1892,7 @@ fun RegisterServiceSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Vincular à Viagem",
+                                text = tr("Vincular à Viagem", "Link to Trip", "Vincular a Viaje"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1885,7 +1906,7 @@ fun RegisterServiceSheet(
                         }
                         Icon(
                             imageVector = Icons.Rounded.ArrowDropDown,
-                            contentDescription = "Selecionar viagem",
+                            contentDescription = tr("Selecionar viagem", "Select trip", "Seleccionar viaje"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1893,10 +1914,10 @@ fun RegisterServiceSheet(
             }
 
             SelectableCatalogField(
-                label = "Serviço realizado",
+                label = tr("Serviço realizado", "Service performed", "Servicio realizado"),
                 value = title,
-                placeholder = "Selecionar ou cadastrar serviço",
-                dialogTitle = "Serviço realizado",
+                placeholder = tr("Selecionar ou cadastrar serviço", "Select or add service", "Seleccionar o registrar servicio"),
+                dialogTitle = tr("Serviço realizado", "Service performed", "Servicio realizado"),
                 options = recentServiceTitles,
                 onValueSelected = { title = it; errorMsg = null },
                 onRegisterNew = { title = it; errorMsg = null },
@@ -1911,10 +1932,10 @@ fun RegisterServiceSheet(
                     OutlinedTextField(
                         value = odoText,
                         onValueChange = { odoText = it.filter(Char::isDigit) },
-                        label = { Text("Odômetro (km)") },
+                        label = { Text(tr("Odômetro (km)", "Odometer (km)", "Odómetro (km)")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Right) }),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                         modifier = Modifier.fillMaxWidth()
                     )
                     LastOdometerHint(lastKm = lastRecordedOdometerKm ?: selectedTruck?.currentOdometerKm)
@@ -1922,10 +1943,10 @@ fun RegisterServiceSheet(
                 OutlinedTextField(
                     value = costText,
                     onValueChange = { costText = it },
-                    label = { Text("Valor (R$)") },
+                    label = { Text(tr("Valor (R$)", "Amount ($)", "Monto ($)")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     modifier = Modifier.weight(1f).testTag("service_cost_input")
                 )
             }
@@ -1937,10 +1958,10 @@ fun RegisterServiceSheet(
                     .distinctBy { it.lowercase() }
             }
             SelectableCatalogField(
-                label = "Oficina / Local (opcional)",
+                label = tr("Oficina / Local (opcional)", "Workshop / Place (optional)", "Taller / Lugar (opcional)"),
                 value = workshop,
-                placeholder = "Selecionar ou cadastrar oficina",
-                dialogTitle = "Oficinas e locais",
+                placeholder = tr("Selecionar ou cadastrar oficina", "Select or add workshop", "Seleccionar o registrar taller"),
+                dialogTitle = tr("Oficinas e locais", "Workshops & places", "Talleres y lugares"),
                 options = workshopOptions,
                 onValueSelected = { workshop = it },
                 onRegisterNew = { newName ->
@@ -1950,7 +1971,7 @@ fun RegisterServiceSheet(
             )
 
             DateSelectorField(
-                label = "Data do Serviço",
+                label = tr("Data do Serviço", "Service Date", "Fecha del Servicio"),
                 dateMillis = dateMillis,
                 onDateSelected = { dateMillis = it }
             )
@@ -1958,8 +1979,10 @@ fun RegisterServiceSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Observações (opcional)") },
+                label = { Text(tr("Observações (opcional)", "Notes (optional)", "Observaciones (opcional)")) },
                 maxLines = 2,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1989,7 +2012,7 @@ fun RegisterServiceSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text("Cancelar")
+                    Text(tr("Cancelar", "Cancel", "Cancelar"))
                 }
                 Button(
                     onClick = {
@@ -2005,9 +2028,9 @@ fun RegisterServiceSheet(
                             )
                         } else null
                         when {
-                            selectedTruckId == 0 -> errorMsg = "Cadastre uma placa em Perfis."
-                            title.isBlank() -> errorMsg = "Informe o serviço realizado."
-                            km == null || km < 0L -> errorMsg = "Informe um odômetro válido."
+                            selectedTruckId == 0 -> errorMsg = AppLocale.tr(lang, "Cadastre uma placa em Perfis.", "Register a truck in Profiles.", "Registre una placa en Perfiles.")
+                            title.isBlank() -> errorMsg = AppLocale.tr(lang, "Informe o serviço realizado.", "Enter the service performed.", "Ingrese el servicio realizado.")
+                            km == null || km < 0L -> errorMsg = AppLocale.tr(lang, "Informe um odômetro válido.", "Enter a valid odometer.", "Ingrese un odómetro válido.")
                             odoConflict != null -> errorMsg = odoConflict
                             else -> {
                                 val entity = (existingRecord ?: MaintenanceRecordEntity(
@@ -2035,7 +2058,7 @@ fun RegisterServiceSheet(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1.3f).height(48.dp).testTag("save_service_button")
                 ) {
-                    Text(if (existingRecord != null) "Salvar Alteração" else "Confirmar")
+                    Text(if (existingRecord != null) tr("Salvar Alteração", "Save Changes", "Guardar Cambio") else tr("Confirmar", "Confirm", "Confirmar"))
                 }
             }
         }
@@ -2044,7 +2067,7 @@ fun RegisterServiceSheet(
     if (showCategoryPicker) {
         AlertDialog(
             onDismissRequest = { showCategoryPicker = false },
-            title = { Text("Categoria de manutenção") },
+            title = { Text(tr("Categoria de manutenção", "Maintenance category", "Categoría de mantenimiento")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -2064,28 +2087,28 @@ fun RegisterServiceSheet(
                                 .clickable {
                                     categoryLabel = label
                                     showCategoryPicker = false
+                                    val draft = ServiceFormDraft(
+                                        truckId = selectedTruckId.takeIf { it != 0 },
+                                        tripId = selectedTripId,
+                                        planToComplete = planToComplete,
+                                        existingRecord = existingRecord,
+                                        title = title,
+                                        categoryLabel = label,
+                                        odoText = odoText,
+                                        costText = costText,
+                                        workshop = workshop,
+                                        notes = notes,
+                                        dateMillis = dateMillis
+                                    )
                                     val targetTireMode = when {
                                         label.equals("Pneus", ignoreCase = true) -> TirePanelMode.PNEUS
                                         label.equals("Revisão de rodas", ignoreCase = true) -> TirePanelMode.RODAS
                                         else -> null
                                     }
                                     if (targetTireMode != null && onOpenTiresForService != null) {
-                                        onOpenTiresForService(
-                                            ServiceFormDraft(
-                                                truckId = selectedTruckId.takeIf { it != 0 },
-                                                tripId = selectedTripId,
-                                                planToComplete = planToComplete,
-                                                existingRecord = existingRecord,
-                                                title = title,
-                                                categoryLabel = label,
-                                                odoText = odoText,
-                                                costText = costText,
-                                                workshop = workshop,
-                                                notes = notes,
-                                                dateMillis = dateMillis
-                                            ),
-                                            targetTireMode
-                                        )
+                                        onOpenTiresForService(draft, targetTireMode)
+                                    } else if (AppLocale.isOilAndFiltersCategory(label) && onOpenPlanForService != null && existingRecord == null) {
+                                        onOpenPlanForService(draft)
                                     }
                                 }
                                 .testTag("maint_cat_option_${label.lowercase().replace(" ", "_")}")
@@ -2097,13 +2120,16 @@ fun RegisterServiceSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val localizedCat = AppLocale.maintenanceCategoryLabel(label, lang)
                                 Text(
                                     text = when {
                                         label.equals("Pneus", ignoreCase = true) && onOpenTiresForService != null ->
-                                            "$label (abrir aba Pneus)"
+                                            "$localizedCat (${tr("abrir aba Pneus", "open Tires tab", "abrir pestaña Neumáticos")})"
                                         label.equals("Revisão de rodas", ignoreCase = true) && onOpenTiresForService != null ->
-                                            "$label (abrir aba Rodas)"
-                                        else -> label
+                                            "$localizedCat (${tr("abrir aba Rodas", "open Wheels tab", "abrir pestaña Ruedas")})"
+                                        AppLocale.isOilAndFiltersCategory(label) && onOpenPlanForService != null && existingRecord == null ->
+                                            "$localizedCat (${tr("abrir +Plano", "open +Plan", "abrir +Plan")})"
+                                        else -> localizedCat
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
@@ -2111,7 +2137,7 @@ fun RegisterServiceSheet(
                                 if (isSelected) {
                                     Icon(
                                         Icons.Rounded.Check,
-                                        contentDescription = "Selecionada",
+                                        contentDescription = tr("Selecionada", "Selected", "Seleccionada"),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -2133,14 +2159,14 @@ fun RegisterServiceSheet(
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Cadastrar / Gerenciar")
+                        Text(tr("Cadastrar / Gerenciar", "Add / Manage", "Agregar / Gestionar"))
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showCategoryPicker = false }) {
-                    Text("Fechar")
+                    Text(tr("Fechar", "Close", "Cerrar"))
                 }
             }
         )
@@ -2149,7 +2175,7 @@ fun RegisterServiceSheet(
     if (showTripPicker) {
         AlertDialog(
             onDismissRequest = { showTripPicker = false },
-            title = { Text("Vincular à Viagem") },
+            title = { Text(tr("Vincular à Viagem", "Link to Trip", "Vincular a Viaje")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -2171,7 +2197,7 @@ fun RegisterServiceSheet(
                             }
                     ) {
                         Text(
-                            text = "Geral do caminhão",
+                            text = tr("Geral do caminhão", "Truck general", "General del camión"),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (isGeneral) FontWeight.Bold else FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
@@ -2204,7 +2230,7 @@ fun RegisterServiceSheet(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showTripPicker = false }) {
-                    Text("Fechar")
+                    Text(tr("Fechar", "Close", "Cerrar"))
                 }
             }
         )

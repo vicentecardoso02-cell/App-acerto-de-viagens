@@ -70,7 +70,11 @@ import com.example.data.local.MaintenanceRecordEntity
 import com.example.data.local.TripEntity
 import com.example.data.local.TripStatus
 import com.example.data.local.TruckEntity
+import com.example.data.local.AppLanguage
 import com.example.data.model.MaintenanceUrgency
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.CommissionOrange
 import com.example.ui.theme.ExpenseCrimson
 import com.example.ui.theme.FrotaTheme
@@ -160,7 +164,7 @@ fun FrotaCard(
 @Composable
 fun DriverEntryBadge(modifier: Modifier = Modifier) {
     StatusBadge(
-        text = "Motorista",
+        text = tr("Motorista", "Driver", "Conductor"),
         textColor = FrotaTheme.extra.warning,
         backgroundColor = FrotaTheme.extra.warningContainer,
         modifier = modifier.border(1.dp, FrotaTheme.extra.warning.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
@@ -176,12 +180,12 @@ fun CompanyLockedCue(modifier: Modifier = Modifier) {
     ) {
         Icon(
             imageVector = Icons.Rounded.Lock,
-            contentDescription = "Lançado pela empresa (somente leitura)",
+            contentDescription = tr("Lançado pela empresa (somente leitura)", "Added by company (read-only)", "Registrado por la empresa (solo lectura)"),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(13.dp)
         )
         Text(
-            text = "Empresa",
+            text = tr("Empresa", "Company", "Empresa"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -240,7 +244,7 @@ fun FleetFilterStrip(
                 )
                 Text(
                     text = if (selectedTruck == null) {
-                        "Frota(${trucks.size})"
+                        tr("Frota(${trucks.size})", "Fleet(${trucks.size})", "Flota(${trucks.size})")
                     } else {
                         selectedTruck.plate.uppercase()
                     },
@@ -253,7 +257,7 @@ fun FleetFilterStrip(
                 if (!isDriverMode) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Selecionar veículo",
+                        contentDescription = tr("Selecionar veículo", "Select vehicle", "Seleccionar vehículo"),
                         tint = MaterialTheme.colorScheme.onSecondary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -275,14 +279,14 @@ fun FleetFilterStrip(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Toda a Frota (${trucks.size})",
+                            text = tr("Toda a Frota (${trucks.size})", "All Fleet (${trucks.size})", "Toda la Flota (${trucks.size})"),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (selectedTruckId == null) FontWeight.Bold else FontWeight.Medium
                         )
                         if (selectedTruckId == null) {
                             Icon(
                                 imageVector = Icons.Rounded.Check,
-                                contentDescription = "Selecionado",
+                                contentDescription = tr("Selecionado", "Selected", "Seleccionado"),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -331,7 +335,7 @@ fun FleetFilterStrip(
                                 Spacer(Modifier.width(8.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selecionado",
+                                    contentDescription = tr("Selecionado", "Selected", "Seleccionado"),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -398,7 +402,7 @@ fun MaintenanceUrgencyBadge(urgency: MaintenanceUrgency) {
         MaintenanceUrgency.ATENCAO -> FrotaTheme.extra.warningContainer to FrotaTheme.extra.warning
         MaintenanceUrgency.VENCIDA -> FrotaTheme.extra.lossContainer to FrotaTheme.extra.loss
     }
-    StatusBadge(text = urgency.label, textColor = fg, backgroundColor = bg)
+    StatusBadge(text = AppLocale.urgencyLabel(urgency, LocalAppLanguage.current), textColor = fg, backgroundColor = bg)
 }
 
 @Composable
@@ -518,7 +522,7 @@ fun EmptyStatePanel(
             if (showIllustration) {
                 AsyncImage(
                     model = R.drawable.img_empty_road,
-                    contentDescription = "Ilustração de estrada aberta",
+                    contentDescription = tr("Ilustração de estrada aberta", "Open road illustration", "Ilustración de carretera abierta"),
                     placeholder = previewPainter,
                     error = previewPainter,
                     contentScale = ContentScale.Crop,
@@ -605,18 +609,36 @@ fun isMaintenanceVisibleForDriver(
 
 fun closedTripCommissionNote(
     expense: ExpenseEntity,
-    tripById: Map<Int, TripEntity>
+    tripById: Map<Int, TripEntity>,
+    lang: AppLanguage = AppLanguage.PT
 ): String? {
     if (expense.category != ExpenseCategory.COMISSAO) return null
     val trip = expense.tripId?.let { tripById[it] } ?: return null
     if (trip.status != TripStatus.CONCLUIDA) return null
-    return "Comissão da viagem fechada (${trip.origin} → ${trip.destination})"
+    return AppLocale.tr(
+        lang,
+        "Comissão da viagem fechada (${trip.origin} → ${trip.destination})",
+        "Closed trip commission (${trip.origin} → ${trip.destination})",
+        "Comisión del viaje cerrado (${trip.origin} → ${trip.destination})"
+    )
 }
 
-fun expenseCategoryLabelForMode(category: ExpenseCategory, isDriverMode: Boolean): String =
-    if (isDriverMode && category == ExpenseCategory.DIARIA) "Gorjeta" else category.label
+fun expenseCategoryLabelForMode(
+    category: ExpenseCategory,
+    isDriverMode: Boolean,
+    lang: AppLanguage = AppLanguage.PT
+): String =
+    if (isDriverMode && category == ExpenseCategory.DIARIA) {
+        AppLocale.tr(lang, "Gorjeta", "Tip", "Propina")
+    } else {
+        AppLocale.expenseCategoryLabel(category, lang)
+    }
 
-fun expenseDisplayLabelForMode(expense: ExpenseEntity, isDriverMode: Boolean): String =
+fun expenseDisplayLabelForMode(
+    expense: ExpenseEntity,
+    isDriverMode: Boolean,
+    lang: AppLanguage = AppLanguage.PT
+): String =
     if (expense.customCategoryLabel.isNotBlank()) expense.customCategoryLabel
-    else expenseCategoryLabelForMode(expense.category, isDriverMode)
+    else expenseCategoryLabelForMode(expense.category, isDriverMode, lang)
 

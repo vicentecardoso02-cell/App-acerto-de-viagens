@@ -259,29 +259,58 @@ fun ReportsScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricMiniTile(
-                        label = com.example.ui.i18n.tr("Média do Veículo (km/L)", "Vehicle Avg (km/L)", "Promedio Vehículo (km/L)"),
-                        value = if (summary.avgKmPerLiter > 0.0) {
-                            "${"%.2f".format(summary.avgKmPerLiter).replace(".", ",")} km/L"
+                val fuelMetricPairs = buildList {
+                    addAll(summary.fuelBreakdown)
+                    if (summary.fuelBreakdown.isEmpty()) {
+                        add(com.example.data.model.FuelTypeBreakdown("Diesel", 0.0, 0.0))
+                        add(com.example.data.model.FuelTypeBreakdown("Arla 32", 0.0, 0.0))
+                    } else if (summary.fuelBreakdown.size == 1) {
+                        val existing = summary.fuelBreakdown.first().fuelType
+                        if (existing.contains("arla", ignoreCase = true)) {
+                            add(0, com.example.data.model.FuelTypeBreakdown("Diesel", 0.0, 0.0))
                         } else {
-                            "—"
-                        },
-                        valueColor = MaterialTheme.colorScheme.primary,
-                        icon = Icons.Rounded.LocalGasStation,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("report_avg_km_per_liter")
-                    )
-                    MetricMiniTile(
-                        label = com.example.ui.i18n.tr("Total Abastecido (L)", "Total Fuel (L)", "Total Cargado (L)"),
-                        value = if (summary.totalLiters > 0.0) {
-                            "${"%.2f".format(summary.totalLiters).replace(".", ",")} L"
-                        } else {
-                            "0 L"
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                            add(com.example.data.model.FuelTypeBreakdown("Arla 32", 0.0, 0.0))
+                        }
+                    }
+                }
+                fuelMetricPairs.forEachIndexed { idx, fb ->
+                    val kmPerLiter = if (summary.totalKm > 0L && fb.liters > 0.0) {
+                        summary.totalKm.toDouble() / fb.liters
+                    } else 0.0
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricMiniTile(
+                            label = com.example.ui.i18n.tr(
+                                "Média • ${fb.fuelType} (km/L)",
+                                "Avg • ${fb.fuelType} (km/L)",
+                                "Prom • ${fb.fuelType} (km/L)"
+                            ),
+                            value = if (kmPerLiter > 0.0) {
+                                "${"%.2f".format(kmPerLiter).replace(".", ",")} km/L"
+                            } else {
+                                "—"
+                            },
+                            valueColor = if (idx == 0) MaterialTheme.colorScheme.primary else FrotaTheme.extra.info,
+                            icon = Icons.Rounded.LocalGasStation,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag(if (idx == 0) "report_avg_km_per_liter" else "report_avg_fuel_$idx")
+                        )
+                        MetricMiniTile(
+                            label = com.example.ui.i18n.tr(
+                                "Total • ${fb.fuelType} (L)",
+                                "Total • ${fb.fuelType} (L)",
+                                "Total • ${fb.fuelType} (L)"
+                            ),
+                            value = if (fb.liters > 0.0) {
+                                "${"%.2f".format(fb.liters).replace(".", ",")} L"
+                            } else {
+                                "0 L"
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("report_total_fuel_$idx")
+                        )
+                    }
                 }
                 if (summary.fuelBreakdown.isNotEmpty()) {
                     FrotaCard {
@@ -304,9 +333,6 @@ fun ReportsScreen(
                             }
                             summary.fuelBreakdown.forEach { fb ->
                                 val avgPrice = if (fb.liters > 0.0) fb.amount / fb.liters else 0.0
-                                val kmPerL = if (summary.totalKm > 0 && fb.liters > 0.0) {
-                                    summary.totalKm.toDouble() / fb.liters
-                                } else 0.0
                                 val avgWord = com.example.ui.i18n.tr("Med/Preço", "Avg/Price", "Prom/Precio")
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -328,27 +354,12 @@ fun ReportsScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        if (avgPrice > 0.0 || kmPerL > 0.0) {
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                if (avgPrice > 0.0) {
-                                                    Text(
-                                                        "$avgWord R$ ${"%.3f".format(avgPrice).replace(".", ",")}/L",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                                if (kmPerL > 0.0) {
-                                                    Text(
-                                                        "${"%.2f".format(kmPerL).replace(".", ",")} km/L",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = MaterialTheme.colorScheme.primary
-                                                    )
-                                                }
-                                            }
+                                        if (avgPrice > 0.0) {
+                                            Text(
+                                                "$avgWord R$ ${"%.3f".format(avgPrice).replace(".", ",")}/L",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                     }
                                     Text(

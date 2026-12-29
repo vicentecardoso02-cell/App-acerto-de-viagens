@@ -545,9 +545,19 @@ class FleetViewModel(private val repository: FleetRepository) : ViewModel() {
         }
     }
 
+    suspend fun saveMaintenancePlanDirect(plan: MaintenancePlanEntity): MaintenancePlanEntity {
+        return repository.saveMaintenancePlanReturning(plan)
+    }
+
     fun deleteMaintenancePlan(plan: MaintenancePlanEntity) {
         viewModelScope.launch {
             repository.deleteMaintenancePlan(plan)
+        }
+    }
+
+    fun deleteMaintenancePlanById(planId: Int) {
+        viewModelScope.launch {
+            repository.deleteMaintenancePlanById(planId)
         }
     }
 
@@ -724,7 +734,14 @@ class FleetViewModel(private val repository: FleetRepository) : ViewModel() {
             if (summary.distanceKm > 0L) {
                 appendLine("${t("Distância", "Distance", "Distancia")}: ${num.format(summary.distanceKm)} km")
             }
-            if (summary.avgKmPerLiter > 0.0) {
+            if (summary.distanceKm > 0L && summary.fuelBreakdown.isNotEmpty()) {
+                summary.fuelBreakdown.forEach { fb ->
+                    if (fb.liters > 0.0) {
+                        val kmPerL = summary.distanceKm.toDouble() / fb.liters
+                        appendLine("${t("Média", "Avg", "Promedio")} ${fb.fuelType}: ${"%.2f".format(locale, kmPerL)} km/L (${"%.2f".format(locale, fb.liters)} L)")
+                    }
+                }
+            } else if (summary.avgKmPerLiter > 0.0) {
                 appendLine("${t("Média km/L", "Avg km/L", "Promedio km/L")}: ${"%.2f".format(locale, summary.avgKmPerLiter)} km/L")
             }
             appendLine()
@@ -1371,35 +1388,8 @@ class FleetViewModel(private val repository: FleetRepository) : ViewModel() {
         )
     }
 
-    private fun computeFuelBreakdown(expenses: List<ExpenseEntity>): List<FuelTypeBreakdown> {
-        val grouped = linkedMapOf<String, Pair<Double, Double>>() // key -> (liters, amount)
-        val displayNames = linkedMapOf<String, String>()
-        expenses.filter { it.category == ExpenseCategory.COMBUSTIVEL }.forEach { exp ->
-            val entries = exp.fuelEntries
-            if (entries.isNotEmpty()) {
-                entries.forEach { entry ->
-                    val label = entry.fuelType.trim().ifBlank { "Diesel S10" }
-                    val key = label.lowercase()
-                    displayNames.putIfAbsent(key, label)
-                    val cur = grouped[key] ?: (0.0 to 0.0)
-                    grouped[key] = (cur.first + entry.liters) to (cur.second + entry.totalValue)
-                }
-            } else {
-                val label = "Diesel S10"
-                val key = label.lowercase()
-                displayNames.putIfAbsent(key, label)
-                val cur = grouped[key] ?: (0.0 to 0.0)
-                grouped[key] = (cur.first + (exp.liters ?: 0.0)) to (cur.second + exp.amount)
-            }
-        }
-        return grouped.entries.map { (key, pair) ->
-            FuelTypeBreakdown(
-                fuelType = displayNames[key] ?: key,
-                liters = pair.first,
-                amount = pair.second
-            )
-        }.sortedByDescending { it.amount }
-    }
+    private fun computeFuelBreakdown(expenses: List<ExpenseEntity>): List<FuelTypeBreakdown> =
+        com.example.data.model.computeFuelBreakdown(expenses)
 
     private data class Quadruple<A, B, C, D>(
         val first: A,

@@ -18,4 +18,14 @@
     <string name="cd_empty_illustration">Ilustração de estrada aberta representando início das operações</string>
     <string name="notif_channel_name">Lembretes Acerto de Viagem</string>
     <string name="notif_channel_desc">Avisos diários de lembretes próximos ou vencidos</string>
+    <string name="widget_description">Atalho rápido para lançar abastecimento, despesa, manutenção ou novo frete direto da tela inicial.</string>
+    <string name="widget_subtitle">Lançamento rápido</string>
+    <string name="widget_action_fuel">Abastecer</string>
+    <string name="widget_action_fuel_short">Abast.</string>
+    <string name="widget_action_expense">Despesa</string>
+    <string name="widget_action_expense_short">Desp.</string>
+    <string name="widget_action_maintenance">Manut.</string>
+    <string name="widget_action_trip">Frete</string>
+    <string name="widget_4x1_label">Acerto Viagens 4x1</string>
+    <string name="widget_4x1_description">Barra compacta 4x1 para lançar abastecimento, despesa, manutenção ou frete em um toque.</string>
 </resources>

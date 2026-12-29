@@ -173,6 +173,7 @@ import com.example.ui.screens.TripsExpensesScreen
 import com.example.ui.theme.FrotaCargaTheme
 import com.example.ui.theme.FrotaTheme
 import com.example.ui.viewmodel.FleetViewModel
+import com.example.widget.QuickEntryWidgetProvider
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -237,7 +238,11 @@ private sealed class ActiveSheet {
         val initialCategory: ExpenseCategory = ExpenseCategory.PEDAGIO,
         val isFueling: Boolean = false
     ) : ActiveSheet()
-    data class PlanForm(val existing: MaintenancePlanEntity? = null) : ActiveSheet()
+    data class PlanForm(
+        val existing: MaintenancePlanEntity? = null,
+        val returnToServiceDraft: ServiceFormDraft? = null,
+        val initialTitle: String = ""
+    ) : ActiveSheet()
     data class ServiceForm(
         val planToComplete: MaintenancePlanEntity? = null,
         val existing: MaintenanceRecordEntity? = null,
@@ -249,31 +254,61 @@ private sealed class ActiveSheet {
     data class TripDetail(val tripId: Int) : ActiveSheet()
 }
 
-private sealed class DeleteConfirmation(val title: String, val message: String) {
-    data class Truck(val item: TruckEntity) : DeleteConfirmation(
-        "Excluir caminhão?",
-        "Todas as viagens, despesas e manutenções vinculadas a ${item.name} (${item.plate}) serão removidas."
-    )
-    data class Trip(val item: TripEntity) : DeleteConfirmation(
-        "Excluir viagem?",
-        "O frete ${item.origin} → ${item.destination} será excluído. As despesas ficarão salvas como gerais."
-    )
-    data class ExtraFreight(val item: TripFreightEntity) : DeleteConfirmation(
-        "Remover frete?",
-        "O frete ${item.origin} → ${item.destination} (${item.direction.label}) será removido desta viagem."
-    )
-    data class Expense(val item: ExpenseEntity) : DeleteConfirmation(
-        "Excluir despesa?",
-        "A despesa \"${item.description}\" será removida dos relatórios."
-    )
-    data class Plan(val item: MaintenancePlanEntity) : DeleteConfirmation(
-        "Excluir plano preventivo?",
-        "O alerta \"${item.title}\" será removido."
-    )
-    data class Record(val item: MaintenanceRecordEntity) : DeleteConfirmation(
-        "Excluir registro?",
-        "O registro de serviço \"${item.serviceTitle}\" será removido do histórico."
-    )
+private sealed class DeleteConfirmation {
+    fun localizedTitle(lang: AppLanguage): String = when (this) {
+        is Truck -> AppLocale.tr(lang, "Excluir caminhão?", "Delete truck?", "¿Eliminar camión?")
+        is Trip -> AppLocale.tr(lang, "Excluir viagem?", "Delete trip?", "¿Eliminar viaje?")
+        is ExtraFreight -> AppLocale.tr(lang, "Remover frete?", "Remove freight?", "¿Quitar flete?")
+        is Expense -> AppLocale.tr(lang, "Excluir despesa?", "Delete expense?", "¿Eliminar gasto?")
+        is Plan -> AppLocale.tr(lang, "Excluir plano preventivo?", "Delete preventive plan?", "¿Eliminar plan preventivo?")
+        is Record -> AppLocale.tr(lang, "Excluir registro?", "Delete record?", "¿Eliminar registro?")
+    }
+
+    fun localizedMessage(lang: AppLanguage): String = when (this) {
+        is Truck -> AppLocale.tr(
+            lang,
+            "Todas as viagens, despesas e manutenções vinculadas a ${item.name} (${item.plate}) serão removidas.",
+            "All trips, expenses, and maintenance records linked to ${item.name} (${item.plate}) will be removed.",
+            "Todos los viajes, gastos y mantenimientos vinculados a ${item.name} (${item.plate}) serán eliminados."
+        )
+        is Trip -> AppLocale.tr(
+            lang,
+            "O frete ${item.origin} → ${item.destination} será excluído. As despesas ficarão salvas como gerais.",
+            "Freight ${item.origin} → ${item.destination} will be deleted. Expenses will remain saved as general.",
+            "El flete ${item.origin} → ${item.destination} será eliminado. Los gastos quedarán como generales."
+        )
+        is ExtraFreight -> AppLocale.tr(
+            lang,
+            "O frete ${item.origin} → ${item.destination} (${AppLocale.freightDirectionLabel(item.direction, lang)}) será removido desta viagem.",
+            "Freight ${item.origin} → ${item.destination} (${AppLocale.freightDirectionLabel(item.direction, lang)}) will be removed from this trip.",
+            "El flete ${item.origin} → ${item.destination} (${AppLocale.freightDirectionLabel(item.direction, lang)}) será quitado de este viaje."
+        )
+        is Expense -> AppLocale.tr(
+            lang,
+            "A despesa \"${item.description}\" será removida dos relatórios.",
+            "Expense \"${item.description}\" will be removed from reports.",
+            "El gasto \"${item.description}\" será eliminado de los informes."
+        )
+        is Plan -> AppLocale.tr(
+            lang,
+            "O alerta \"${item.title}\" será removido.",
+            "Alert \"${item.title}\" will be removed.",
+            "La alerta \"${item.title}\" será eliminada."
+        )
+        is Record -> AppLocale.tr(
+            lang,
+            "O registro de serviço \"${item.serviceTitle}\" será removido do histórico.",
+            "Service record \"${item.serviceTitle}\" will be removed from history.",
+            "El registro de servicio \"${item.serviceTitle}\" será eliminado del historial."
+        )
+    }
+
+    data class Truck(val item: TruckEntity) : DeleteConfirmation()
+    data class Trip(val item: TripEntity) : DeleteConfirmation()
+    data class ExtraFreight(val item: TripFreightEntity) : DeleteConfirmation()
+    data class Expense(val item: ExpenseEntity) : DeleteConfirmation()
+    data class Plan(val item: MaintenancePlanEntity) : DeleteConfirmation()
+    data class Record(val item: MaintenanceRecordEntity) : DeleteConfirmation()
 }
 
 private enum class SettingsDialog {
@@ -294,6 +329,8 @@ private enum class SettingsDialog {
 }
 
 class MainActivity : ComponentActivity() {
+    private val pendingWidgetActionState = mutableStateOf<String?>(null)
+
     override fun attachBaseContext(newBase: Context) {
         val lang = AppPreferences(newBase).getLanguage()
         val locale = AppLocale.javaLocale(lang)
@@ -304,9 +341,23 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(newBase.createConfigurationContext(config))
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractWidgetAction(intent)?.let { action ->
+            pendingWidgetActionState.value = action
+        }
+    }
+
+    private fun extractWidgetAction(intent: Intent?): String? {
+        val raw = intent?.getStringExtra(QuickEntryWidgetProvider.EXTRA_QUICK_ACTION) ?: return null
+        return raw.takeIf { it != QuickEntryWidgetProvider.ACTION_OPEN_APP }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingWidgetActionState.value = extractWidgetAction(intent)
 
         val preferences = AppPreferences(applicationContext)
 
@@ -335,21 +386,29 @@ class MainActivity : ComponentActivity() {
                             key = "fleet_vm_$currentDbName",
                             factory = FleetViewModel.Factory(repository)
                         )
+                        val pendingWidgetAction by pendingWidgetActionState
                         FrotaCargaAppRoot(
                             viewModel = viewModel,
                             preferences = preferences,
                             backupManager = backupManager,
                             cloudSyncRepo = cloudSyncRepo,
                             isDarkTheme = darkTheme,
+                            pendingWidgetAction = pendingWidgetAction,
+                            onWidgetActionConsumed = {
+                                pendingWidgetActionState.value = null
+                                intent?.removeExtra(QuickEntryWidgetProvider.EXTRA_QUICK_ACTION)
+                            },
                             onToggleTheme = { isDarkOverride = !darkTheme },
                             onSessionScopeChanged = {
                                 val targetDb = AppDatabase.dbNameForSession(preferences.getSession())
                                 if (targetDb != currentDbName) {
                                     currentDbName = targetDb
                                 }
+                                QuickEntryWidgetProvider.updateAll(applicationContext)
                             },
                             onLanguageApplied = { selected ->
                                 currentLanguage = selected
+                                QuickEntryWidgetProvider.updateAll(applicationContext)
                                 recreate()
                             }
                         )
@@ -368,6 +427,8 @@ private fun FrotaCargaAppRoot(
     backupManager: LocalBackupManager,
     cloudSyncRepo: FirestoreSyncRepository,
     isDarkTheme: Boolean,
+    pendingWidgetAction: String? = null,
+    onWidgetActionConsumed: () -> Unit = {},
     onToggleTheme: () -> Unit,
     onSessionScopeChanged: () -> Unit = {},
     onLanguageApplied: (AppLanguage) -> Unit
@@ -393,12 +454,14 @@ private fun FrotaCargaAppRoot(
     var askedStartupPlate by remember { mutableStateOf(false) }
     var showStartupPlateDialog by remember { mutableStateOf(false) }
     var pendingServiceDraft by remember { mutableStateOf<ServiceFormDraft?>(null) }
+    var pendingCreatedPlanId by remember { mutableStateOf<Int?>(null) }
     var pendingTireWheelSnapshot by remember {
         mutableStateOf<Pair<Int, Triple<List<com.example.data.local.TirePositionEntity>, List<com.example.data.local.WheelPositionEntity>, List<com.example.data.local.ReminderEntity>>>?>(null)
     }
     var serviceReturnTab by remember { mutableStateOf<AppDestination?>(null) }
     var activeTireMode by remember { mutableStateOf(TirePanelMode.PNEUS) }
     var askedNotificationPermission by remember { mutableStateOf(false) }
+    var returnHomeAfterWidgetSave by remember { mutableStateOf(false) }
 
     val brandScope = "${session.accountMode.code}_${session.login.ifBlank { "default" }}"
     var savedBrands by remember(brandScope) { mutableStateOf(preferences.getSavedBrands(brandScope)) }
@@ -434,6 +497,16 @@ private fun FrotaCargaAppRoot(
         }
     }
 
+    fun finishWidgetSaveIfNeeded(msg: String) {
+        if (returnHomeAfterWidgetSave) {
+            returnHomeAfterWidgetSave = false
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+            (context as? Activity)?.moveTaskToBack(true)
+        } else {
+            showToast(msg)
+        }
+    }
+
     val isDriverMode = profile.accountMode == AccountMode.DRIVER
     val assignedPlate = session.assignedTruckPlate.ifBlank { profile.defaultPlate }
     val currentRoleTag = if (isDriverMode) "DRIVER" else "COMPANY"
@@ -456,11 +529,12 @@ private fun FrotaCargaAppRoot(
         return false
     }
 
-    LaunchedEffect(profile.accountMode, session.assignedTruckPlate, profile.defaultPlate) {
+    LaunchedEffect(profile.accountMode, session.assignedTruckPlate, profile.defaultPlate, language) {
         viewModel.setAccountContext(
             mode = profile.accountMode,
             assignedPlate = session.assignedTruckPlate.ifBlank { profile.defaultPlate }
         )
+        QuickEntryWidgetProvider.updateAll(context)
     }
 
     LaunchedEffect(isDriverMode) {
@@ -783,6 +857,73 @@ private fun FrotaCargaAppRoot(
             ReminderNotificationHelper.scheduleDailyCheck(context)
             ReminderNotificationHelper.syncAndNotifyIfDue(context, state.reminders, state.trucks)
         }
+    }
+
+    LaunchedEffect(pendingWidgetAction, isUnlocked, state.isLoading, profile.accountMode) {
+        val action = pendingWidgetAction ?: return@LaunchedEffect
+        if (!isUnlocked || state.isLoading || profile.accountMode == AccountMode.UNSET) {
+            return@LaunchedEffect
+        }
+        askedStartupPlate = true
+        showStartupPlateDialog = false
+        currentTab = AppDestination.PAINEL
+        val targetTruckId = state.selectedTruckId
+        val activeTripId = (if (targetTruckId != null) {
+            state.tripSummaries.firstOrNull {
+                it.trip.truckId == targetTruckId && it.trip.status == com.example.data.local.TripStatus.EM_ANDAMENTO
+            }
+        } else {
+            state.tripSummaries.firstOrNull {
+                it.trip.status == com.example.data.local.TripStatus.EM_ANDAMENTO
+            }
+        })?.trip?.id
+        when (action) {
+            QuickEntryWidgetProvider.ACTION_NEW_FUELING -> {
+                if (state.trucks.isEmpty()) {
+                    returnHomeAfterWidgetSave = false
+                    if (!blockIfDriver("cadastrar veículos")) openNewTruckForm()
+                } else {
+                    returnHomeAfterWidgetSave = true
+                    activeSheet = ActiveSheet.ExpenseForm(
+                        tripId = activeTripId,
+                        initialCategory = ExpenseCategory.COMBUSTIVEL,
+                        isFueling = true
+                    )
+                }
+            }
+            QuickEntryWidgetProvider.ACTION_NEW_EXPENSE -> {
+                if (state.trucks.isEmpty()) {
+                    returnHomeAfterWidgetSave = false
+                    if (!blockIfDriver("cadastrar veículos")) openNewTruckForm()
+                } else {
+                    returnHomeAfterWidgetSave = true
+                    activeSheet = ActiveSheet.ExpenseForm(tripId = activeTripId)
+                }
+            }
+            QuickEntryWidgetProvider.ACTION_NEW_MAINTENANCE -> {
+                if (state.trucks.isEmpty()) {
+                    returnHomeAfterWidgetSave = false
+                    if (!blockIfDriver("cadastrar veículos")) openNewTruckForm()
+                } else {
+                    returnHomeAfterWidgetSave = true
+                    activeSheet = ActiveSheet.ServiceForm(tripId = activeTripId)
+                }
+            }
+            QuickEntryWidgetProvider.ACTION_NEW_TRIP -> {
+                if (!blockIfDriver("criar fretes")) {
+                    if (state.trucks.isEmpty()) {
+                        returnHomeAfterWidgetSave = false
+                        openNewTruckForm()
+                    } else {
+                        returnHomeAfterWidgetSave = true
+                        activeSheet = ActiveSheet.TripForm()
+                    }
+                } else {
+                    returnHomeAfterWidgetSave = false
+                }
+            }
+        }
+        onWidgetActionConsumed()
     }
 
     fun requireTruckOrOpenForm(action: () -> Unit) {
@@ -1800,13 +1941,17 @@ private fun FrotaCargaAppRoot(
                     viewModel.saveSavedCargoType(name)
                     showToast("Carga \"$name\" cadastrada!")
                 },
-                onDismiss = { activeSheet = null },
+                onDismiss = {
+                    returnHomeAfterWidgetSave = false
+                    activeSheet = null
+                },
                 onSave = { trip ->
                     if (!blockIfDriver("salvar fretes")) {
                         viewModel.saveTrip(trip)
                         activeSheet = null
-                        showToast(if (sheet.existing == null) "Frete registrado!" else "Viagem atualizada!")
+                        finishWidgetSaveIfNeeded(if (sheet.existing == null) "Frete registrado!" else "Viagem atualizada!")
                     } else {
+                        returnHomeAfterWidgetSave = false
                         activeSheet = null
                     }
                 }
@@ -1964,25 +2109,27 @@ private fun FrotaCargaAppRoot(
                     }
                 },
                 onDismiss = {
+                    returnHomeAfterWidgetSave = false
                     activeSheet = sheet.returnToTripId?.let { ActiveSheet.TripDetail(it) }
                 },
                 onSave = { exp ->
                     val existingExp = sheet.existing
                     if (existingExp != null && !canMutateEntry(existingExp.createdByRole)) {
+                        returnHomeAfterWidgetSave = false
                         showToast("Acesso restrito: somente a empresa pode editar este lançamento.")
+                        activeSheet = sheet.returnToTripId?.let { ActiveSheet.TripDetail(it) }
                     } else {
                         val stamped = exp.copy(createdByRole = existingExp?.createdByRole ?: currentRoleTag)
                         viewModel.saveExpense(stamped)
-                        showToast(
-                            when {
-                                existingExp != null && stamped.category == ExpenseCategory.COMBUSTIVEL -> "Abastecimento atualizado!"
-                                existingExp != null -> "Despesa atualizada!"
-                                sheet.isFueling -> "Abastecimento registrado!"
-                                else -> "Despesa lançada!"
-                            }
-                        )
+                        val msg = when {
+                            existingExp != null && stamped.category == ExpenseCategory.COMBUSTIVEL -> "Abastecimento atualizado!"
+                            existingExp != null -> "Despesa atualizada!"
+                            sheet.isFueling -> "Abastecimento registrado!"
+                            else -> "Despesa lançada!"
+                        }
+                        activeSheet = sheet.returnToTripId?.let { ActiveSheet.TripDetail(it) }
+                        finishWidgetSaveIfNeeded(msg)
                     }
-                    activeSheet = sheet.returnToTripId?.let { ActiveSheet.TripDetail(it) }
                 },
                 onDelete = if (isDriverMode) {
                     null
@@ -1999,19 +2146,88 @@ private fun FrotaCargaAppRoot(
         is ActiveSheet.PlanForm -> {
             MaintenancePlanSheet(
                 trucks = state.trucks,
-                defaultTruckId = state.selectedTruckId,
+                defaultTruckId = sheet.returnToServiceDraft?.truckId ?: state.selectedTruckId,
                 existingPlan = sheet.existing,
+                initialTitle = sheet.initialTitle,
                 lastRecordedOdometerKm = state.lastRecordedOdometerKm,
                 recentServiceTitles = state.recentServiceTitles,
-                onDismiss = { activeSheet = null },
-                onSave = { plan ->
-                    if (!blockIfDriver("salvar planos preventivos")) {
-                        val existingPlan = sheet.existing
-                        val stamped = plan.copy(createdByRole = existingPlan?.createdByRole ?: currentRoleTag)
-                        viewModel.saveMaintenancePlan(stamped)
-                        showToast("Plano preventivo salvo e adicionado aos Lembretes!")
+                onDismiss = {
+                    val backDraft = sheet.returnToServiceDraft
+                    if (backDraft != null) {
+                        activeSheet = ActiveSheet.ServiceForm(
+                            planToComplete = backDraft.planToComplete,
+                            existing = backDraft.existingRecord,
+                            truckId = backDraft.truckId,
+                            tripId = backDraft.tripId,
+                            returnToTripId = backDraft.returnToTripId,
+                            draft = backDraft
+                        )
+                    } else {
+                        activeSheet = null
                     }
-                    activeSheet = null
+                },
+                onSave = { plan ->
+                    val backDraft = sheet.returnToServiceDraft
+                    if (backDraft != null) {
+                        if (blockIfDriver(AppLocale.tr(language, "salvar planos preventivos", "save preventive plans", "guardar planes preventivos"))) {
+                            activeSheet = ActiveSheet.ServiceForm(
+                                planToComplete = backDraft.planToComplete,
+                                existing = backDraft.existingRecord,
+                                truckId = backDraft.truckId,
+                                tripId = backDraft.tripId,
+                                returnToTripId = backDraft.returnToTripId,
+                                draft = backDraft
+                            )
+                        } else {
+                            val existingPlan = sheet.existing
+                            val stamped = plan.copy(createdByRole = existingPlan?.createdByRole ?: currentRoleTag)
+                            scope.launch {
+                                val savedPlan = viewModel.saveMaintenancePlanDirect(stamped)
+                                preferences.addServiceCreatedPlanId(savedPlan.id)
+                                pendingCreatedPlanId = savedPlan.id
+                                showToast(
+                                    AppLocale.tr(
+                                        language,
+                                        "Plano salvo! Complete o registro de serviço.",
+                                        "Plan saved! Complete the service record.",
+                                        "¡Plan guardado! Complete el registro del servicio."
+                                    )
+                                )
+                                activeSheet = ActiveSheet.ServiceForm(
+                                    planToComplete = savedPlan,
+                                    existing = backDraft.existingRecord,
+                                    truckId = backDraft.truckId ?: savedPlan.truckId,
+                                    tripId = backDraft.tripId,
+                                    returnToTripId = backDraft.returnToTripId,
+                                    draft = backDraft.copy(
+                                        planToComplete = savedPlan,
+                                        title = backDraft.title.ifBlank { savedPlan.title },
+                                        odoText = backDraft.odoText.ifBlank {
+                                            savedPlan.lastDoneKm.takeIf { it > 0L }?.toString().orEmpty()
+                                        },
+                                        costText = backDraft.costText.ifBlank {
+                                            savedPlan.estimatedCost.takeIf { it > 0.0 }?.let { "%.2f".format(it).replace(".", ",") }.orEmpty()
+                                        }
+                                    )
+                                )
+                            }
+                        }
+                    } else {
+                        if (!blockIfDriver(AppLocale.tr(language, "salvar planos preventivos", "save preventive plans", "guardar planes preventivos"))) {
+                            val existingPlan = sheet.existing
+                            val stamped = plan.copy(createdByRole = existingPlan?.createdByRole ?: currentRoleTag)
+                            viewModel.saveMaintenancePlan(stamped)
+                            showToast(
+                                AppLocale.tr(
+                                    language,
+                                    "Plano preventivo salvo e adicionado aos Lembretes!",
+                                    "Preventive plan saved and added to Reminders!",
+                                    "¡Plan preventivo guardado y añadido a Recordatorios!"
+                                )
+                            )
+                        }
+                        activeSheet = null
+                    }
                 }
             )
         }
@@ -2032,33 +2248,36 @@ private fun FrotaCargaAppRoot(
                 recentWorkshops = state.recentWorkshops,
                 isDriverMode = isDriverMode,
                 onAddCustomMaintenanceCategory = { name ->
-                    if (!blockIfDriver("gerenciar categorias")) {
+                    if (!blockIfDriver(AppLocale.tr(language, "gerenciar categorias", "manage categories", "gestionar categorías"))) {
                         viewModel.saveCustomMaintenanceCategory(name)
-                        showToast("Categoria \"$name\" criada!")
+                        showToast(AppLocale.tr(language, "Categoria \"$name\" criada!", "Category \"$name\" created!", "¡Categoría \"$name\" creada!"))
                     }
                 },
                 onUpdateCustomMaintenanceCategory = { cat, newName ->
-                    if (!blockIfDriver("gerenciar categorias")) {
+                    if (!blockIfDriver(AppLocale.tr(language, "gerenciar categorias", "manage categories", "gestionar categorías"))) {
                         viewModel.updateCustomMaintenanceCategory(cat, newName)
-                        showToast("Categoria atualizada!")
+                        showToast(AppLocale.tr(language, "Categoria atualizada!", "Category updated!", "¡Categoría actualizada!"))
                     }
                 },
                 onDeleteCustomMaintenanceCategory = { cat ->
-                    if (!blockIfDriver("gerenciar categorias")) {
+                    if (!blockIfDriver(AppLocale.tr(language, "gerenciar categorias", "manage categories", "gestionar categorías"))) {
                         viewModel.deleteCustomMaintenanceCategory(cat)
-                        showToast("Categoria removida.")
+                        showToast(AppLocale.tr(language, "Categoria removida.", "Category removed.", "Categoría eliminada."))
                     }
                 },
                 onSavePlace = { place ->
-                    if (!blockIfDriver("gerenciar locais")) {
+                    if (!blockIfDriver(AppLocale.tr(language, "gerenciar locais", "manage places", "gestionar lugares"))) {
                         viewModel.saveSavedPlace(place)
-                        showToast(if (place.id == 0) "Local cadastrado!" else "Local atualizado!")
+                        showToast(
+                            if (place.id == 0) AppLocale.tr(language, "Local cadastrado!", "Place saved!", "¡Lugar registrado!")
+                            else AppLocale.tr(language, "Local atualizado!", "Place updated!", "¡Lugar actualizado!")
+                        )
                     }
                 },
                 onDeletePlace = { place ->
-                    if (!blockIfDriver("gerenciar locais")) {
+                    if (!blockIfDriver(AppLocale.tr(language, "gerenciar locais", "manage places", "gestionar lugares"))) {
                         viewModel.deleteSavedPlace(place)
-                        showToast("Local removido.")
+                        showToast(AppLocale.tr(language, "Local removido.", "Place removed.", "Lugar eliminado."))
                     }
                 },
                 onOpenTiresForService = if (isDriverMode) {
@@ -2078,36 +2297,71 @@ private fun FrotaCargaAppRoot(
                         activeSheet = null
                         currentTab = AppDestination.PNEUS
                         showToast(
-                            if (mode == TirePanelMode.RODAS) "Registre a roda para voltar ao serviço."
-                            else "Registre o pneu para voltar ao serviço."
+                            if (mode == TirePanelMode.RODAS) AppLocale.tr(language, "Registre a roda para voltar ao serviço.", "Log the wheel to return to service.", "Registre la rueda para volver al servicio.")
+                            else AppLocale.tr(language, "Registre o pneu para voltar ao serviço.", "Log the tire to return to service.", "Registre el neumático para volver al servicio.")
+                        )
+                    }
+                },
+                onOpenPlanForService = if (isDriverMode) {
+                    null
+                } else {
+                    { draft ->
+                        val suggestedTitle = draft.title.ifBlank {
+                            AppLocale.tr(language, "Troca de Óleo e Filtros", "Oil & Filter Change", "Cambio de Aceite y Filtros")
+                        }
+                        activeSheet = ActiveSheet.PlanForm(
+                            returnToServiceDraft = draft.copy(returnToTripId = sheet.returnToTripId),
+                            initialTitle = suggestedTitle
+                        )
+                        showToast(
+                            AppLocale.tr(
+                                language,
+                                "Cadastre o plano de Óleo e Filtros para continuar.",
+                                "Save the Oil & Filters plan to continue.",
+                                "Registre el plan de Aceite y Filtros para continuar."
+                            )
                         )
                     }
                 },
                 onDismiss = {
+                    returnHomeAfterWidgetSave = false
                     rollbackPendingTireWheelChanges()
+                    val orphanPlanId = pendingCreatedPlanId
+                    if (orphanPlanId != null) {
+                        viewModel.deleteMaintenancePlanById(orphanPlanId)
+                        preferences.removeServiceCreatedPlanId(orphanPlanId)
+                        pendingCreatedPlanId = null
+                    }
                     pendingServiceDraft = null
                     serviceReturnTab = null
                     activeSheet = sheet.returnToTripId?.let { ActiveSheet.TripDetail(it) }
                 },
                 onSave = { rec, planToReset, logExp ->
                     pendingTireWheelSnapshot = null
+                    pendingCreatedPlanId = null
                     pendingServiceDraft = null
                     serviceReturnTab = null
                     val existingRec = sheet.existing
                     if (existingRec != null) {
                         if (!canMutateEntry(existingRec.createdByRole)) {
-                            showToast("Acesso restrito: somente a empresa pode editar esta manutenção.")
+                            returnHomeAfterWidgetSave = false
+                            showToast(AppLocale.tr(language, "Acesso restrito: somente a empresa pode editar esta manutenção.", "Restricted: only the company can edit this maintenance.", "Acceso restringido: solo la empresa puede editar este mantenimiento."))
+                            activeSheet = sheet.returnToTripId?.let { ActiveSheet.TripDetail(it) }
                         } else {
                             val stamped = rec.copy(createdByRole = existingRec.createdByRole)
                             viewModel.updateMaintenanceRecord(stamped)
-                            showToast("Manutenção atualizada!")
+                            activeSheet = sheet.returnToTripId?.let { ActiveSheet.TripDetail(it) }
+                            finishWidgetSaveIfNeeded(AppLocale.tr(language, "Manutenção atualizada!", "Maintenance updated!", "¡Mantenimiento actualizado!"))
                         }
                     } else {
                         val stamped = rec.copy(createdByRole = currentRoleTag)
                         viewModel.registerMaintenanceService(stamped, planToReset, logExp)
-                        showToast(if (stamped.tripId != null) "Manutenção vinculada à viagem!" else "Serviço registrado!")
+                        activeSheet = sheet.returnToTripId?.let { ActiveSheet.TripDetail(it) }
+                        finishWidgetSaveIfNeeded(
+                            if (stamped.tripId != null) AppLocale.tr(language, "Manutenção vinculada à viagem!", "Maintenance linked to trip!", "¡Mantenimiento vinculado al viaje!")
+                            else AppLocale.tr(language, "Serviço registrado!", "Service logged!", "¡Servicio registrado!")
+                        )
                     }
-                    activeSheet = sheet.returnToTripId?.let { ActiveSheet.TripDetail(it) }
                 }
             )
         }
@@ -2289,8 +2543,8 @@ private fun FrotaCargaAppRoot(
     deleteConfirmation?.let { pending ->
         AlertDialog(
             onDismissRequest = { deleteConfirmation = null },
-            title = { Text(pending.title) },
-            text = { Text(pending.message) },
+            title = { Text(pending.localizedTitle(language)) },
+            text = { Text(pending.localizedMessage(language)) },
             confirmButton = {
                 TextButton(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -2298,7 +2552,14 @@ private fun FrotaCargaAppRoot(
                         val allowed = !isDriverMode
                         if (!allowed) {
                             deleteConfirmation = null
-                            showToast("Acesso restrito: somente a empresa pode apagar este item.")
+                            showToast(
+                                AppLocale.tr(
+                                    language,
+                                    "Acesso restrito: somente a empresa pode apagar este item.",
+                                    "Restricted: only the company can delete this item.",
+                                    "Acceso restringido: solo la empresa puede eliminar este elemento."
+                                )
+                            )
                         } else {
                             when (pending) {
                                 is DeleteConfirmation.Truck -> viewModel.deleteTruck(pending.item)
@@ -2306,19 +2567,29 @@ private fun FrotaCargaAppRoot(
                                 is DeleteConfirmation.ExtraFreight -> viewModel.deleteTripFreight(pending.item)
                                 is DeleteConfirmation.Expense -> viewModel.deleteExpense(pending.item)
                                 is DeleteConfirmation.Plan -> viewModel.deleteMaintenancePlan(pending.item)
-                                is DeleteConfirmation.Record -> viewModel.deleteMaintenanceRecord(pending.item)
+                                is DeleteConfirmation.Record -> {
+                                    viewModel.deleteMaintenanceRecord(pending.item)
+                                    val linkedPlanId = pending.item.planId
+                                    if (linkedPlanId != null &&
+                                        (preferences.isServiceCreatedPlanId(linkedPlanId) ||
+                                            AppLocale.isOilAndFiltersCategory(pending.item.categoryLabel))
+                                    ) {
+                                        viewModel.deleteMaintenancePlanById(linkedPlanId)
+                                        preferences.removeServiceCreatedPlanId(linkedPlanId)
+                                    }
+                                }
                             }
                             deleteConfirmation = null
-                            showToast("Item excluído.")
+                            showToast(AppLocale.tr(language, "Item excluído.", "Item deleted.", "Elemento eliminado."))
                         }
                     }
                 ) {
-                    Text("Excluir")
+                    Text(AppLocale.tr(language, "Excluir", "Delete", "Eliminar"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteConfirmation = null }) {
-                    Text("Cancelar")
+                    Text(AppLocale.tr(language, "Cancelar", "Cancel", "Cancelar"))
                 }
             }
         )

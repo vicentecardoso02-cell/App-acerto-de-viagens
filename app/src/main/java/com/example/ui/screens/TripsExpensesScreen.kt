@@ -100,6 +100,7 @@ fun TripsExpensesScreen(
     isDriverMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val lang = com.example.ui.i18n.LocalAppLanguage.current
     var expenseCategoryFilter by remember { mutableStateOf<ExpenseCategory?>(null) }
     var customCategoryFilter by remember { mutableStateOf<String?>(null) }
     var showCategoryPicker by remember { mutableStateOf(false) }
@@ -111,8 +112,15 @@ fun TripsExpensesScreen(
     val tripSummaryMap = remember(state.tripSummaries) { state.tripSummaries.associateBy { it.trip.id } }
     val nonMaintenanceExpenses = remember(state.filteredExpenses, allTripById, isDriverMode) {
         state.filteredExpenses.filter { exp ->
-            exp.category != ExpenseCategory.MANUTENCAO &&
-                (!isDriverMode || com.example.ui.components.isExpenseVisibleForDriver(exp, allTripById))
+            val trip = exp.tripId?.let { allTripById[it] }
+            val isCompletedTripExpense = trip != null && trip.status == TripStatus.CONCLUIDA
+            exp.category != ExpenseCategory.MANUTENCAO && (
+                if (isDriverMode) {
+                    com.example.ui.components.isExpenseVisibleForDriver(exp, allTripById)
+                } else {
+                    !isCompletedTripExpense
+                }
+            )
         }
     }
 
@@ -124,9 +132,17 @@ fun TripsExpensesScreen(
         if (state.trucks.isEmpty()) {
             item {
                 EmptyStatePanel(
-                    title = if (isDriverMode) "Aguardando veículo da empresa" else "Nenhum caminhão cadastrado",
-                    description = if (isDriverMode) "Sincronize seu veículo em Configurações para lançar despesas." else "Cadastre um caminhão para lançar despesas e acompanhar os custos da frota.",
-                    buttonLabel = if (isDriverMode) null else "Cadastrar Caminhão",
+                    title = if (isDriverMode) {
+                        com.example.ui.i18n.tr("Aguardando veículo da empresa", "Waiting for company vehicle", "Esperando vehículo de la empresa")
+                    } else {
+                        com.example.ui.i18n.tr("Nenhum caminhão cadastrado", "No truck registered", "Ningún camión registrado")
+                    },
+                    description = if (isDriverMode) {
+                        com.example.ui.i18n.tr("Sincronize seu veículo em Configurações para lançar despesas.", "Sync your vehicle in Settings to log expenses.", "Sincroniza tu vehículo en Ajustes para registrar gastos.")
+                    } else {
+                        com.example.ui.i18n.tr("Cadastre um caminhão para lançar despesas e acompanhar os custos da frota.", "Register a truck to log expenses and track fleet costs.", "Registra un camión para registrar gastos y seguir costos.")
+                    },
+                    buttonLabel = if (isDriverMode) null else com.example.ui.i18n.tr("Cadastrar Caminhão", "Register Truck", "Registrar Camión"),
                     onButtonClick = if (isDriverMode) null else onAddTruck,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
@@ -138,7 +154,7 @@ fun TripsExpensesScreen(
                 item {
                     val activeLabel = when {
                         customCategoryFilter != null -> customCategoryFilter!!
-                        expenseCategoryFilter != null -> com.example.ui.components.expenseCategoryLabelForMode(expenseCategoryFilter!!, isDriverMode)
+                        expenseCategoryFilter != null -> com.example.ui.components.expenseCategoryLabelForMode(expenseCategoryFilter!!, isDriverMode, lang)
                         else -> com.example.ui.i18n.tr("Todas as categorias", "All categories", "Todas las categorías")
                     }
                     val activeIcon = when {
@@ -189,7 +205,7 @@ fun TripsExpensesScreen(
                                 }
                                 Column {
                                     Text(
-                                        text = "Categoria",
+                                        text = com.example.ui.i18n.tr("Categoria", "Category", "Categoría"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -204,7 +220,7 @@ fun TripsExpensesScreen(
                             }
                             Icon(
                                 imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Abrir categorias de despesa",
+                                contentDescription = com.example.ui.i18n.tr("Abrir categorias de despesa", "Open expense categories", "Abrir categorías de gastos"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -224,9 +240,13 @@ fun TripsExpensesScreen(
                 if (visibleExpenses.isEmpty()) {
                     item {
                         EmptyStatePanel(
-                            title = "Nenhuma despesa encontrada",
-                            description = "Lance abastecimentos, pedágios, diárias ou outros gastos vinculados à viagem ativa.",
-                            buttonLabel = "Registrar Despesa",
+                            title = com.example.ui.i18n.tr("Nenhuma despesa encontrada", "No expenses found", "Ningún gasto encontrado"),
+                            description = com.example.ui.i18n.tr(
+                                "Lance abastecimentos, pedágios, diárias ou outros gastos vinculados à viagem ativa.",
+                                "Log refueling, tolls, per diems or other expenses linked to the active trip.",
+                                "Registra combustible, peajes, viáticos u otros gastos del viaje activo."
+                            ),
+                            buttonLabel = com.example.ui.i18n.tr("Registrar Despesa", "Log Expense", "Registrar Gasto"),
                             onButtonClick = onAddExpense,
                             showIllustration = false,
                             modifier = Modifier.padding(horizontal = 16.dp)
@@ -248,131 +268,57 @@ fun TripsExpensesScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Novo Abastecimento")
+                            Text(com.example.ui.i18n.tr("Novo Abastecimento", "New Refueling", "Nuevo Combustible"))
                         }
                     }
                 } else {
                     item {
-                        val fuelTotals = remember(visibleExpenses) {
-                            val map = linkedMapOf<String, Pair<Double, Double>>() // type -> (liters, amount)
-                            visibleExpenses
-                                .filter { it.category == ExpenseCategory.COMBUSTIVEL }
-                                .forEach { exp ->
-                                    val entries = exp.fuelEntries
-                                    if (entries.isNotEmpty()) {
-                                        entries.forEach { entry ->
-                                            val key = entry.fuelType.trim().ifBlank { "Diesel" }
-                                            val prev = map[key] ?: (0.0 to 0.0)
-                                            map[key] = (prev.first + entry.liters) to (prev.second + entry.totalValue)
-                                        }
-                                    } else {
-                                        val key = "Diesel / Geral"
-                                        val prev = map[key] ?: (0.0 to 0.0)
-                                        map[key] = (prev.first + (exp.liters ?: 0.0)) to (prev.second + exp.amount)
-                                    }
-                                }
-                            map.toList()
-                        }
                         FrotaCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (fuelTotals.isNotEmpty()) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                com.example.ui.i18n.tr(
-                                                    "Total de abastecimento por combustível",
-                                                    "Refueling total by fuel type",
-                                                    "Total de combustible por tipo"
-                                                ),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            fuelTotals.forEach { (fuelName, pair) ->
-                                                val (liters, amount) = pair
-                                                val avgPrice = if (liters > 0.0) amount / liters else 0.0
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(
-                                                            fuelName,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                        val detail = buildList {
-                                                            if (liters > 0.0) add("${"%.2f".format(liters).replace(".", ",")} L")
-                                                            if (avgPrice > 0.0) {
-                                                                val avgWord = com.example.ui.i18n.tr("Med/Preço", "Avg/Price", "Prom/Precio")
-                                                                add("$avgWord R$ ${"%.3f".format(avgPrice).replace(".", ",")}/L")
-                                                            }
-                                                        }.joinToString(" • ")
-                                                        if (detail.isNotBlank()) {
-                                                            Text(
-                                                                detail,
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        }
-                                                    }
-                                                    Text(
-                                                        formatCurrency(amount),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = FrotaTheme.extra.loss
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = onAddExpense,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("add_expense_tab_button")
                                 ) {
-                                    Button(
-                                        onClick = onAddExpense,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .testTag("add_expense_tab_button")
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.Add,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Nova Despesa", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    OutlinedButton(
-                                        onClick = onAddFueling,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .testTag("add_fueling_tab_button")
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.LocalGasStation,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Abastec.", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
+                                    Icon(
+                                        Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        com.example.ui.i18n.tr("Nova Despesa", "New Expense", "Nuevo Gasto"),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onAddFueling,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("add_fueling_tab_button")
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.LocalGasStation,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        com.example.ui.i18n.tr("Abastec.", "Fueling", "Combust."),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -383,7 +329,7 @@ fun TripsExpensesScreen(
                         val linkedTrip = exp.tripId?.let { tripSummaryMap[it] }
                         val color = categoryColor(exp.category)
                         val canMutate = !isDriverMode || exp.isDriverCreated
-                        val closedNote = if (isDriverMode) com.example.ui.components.closedTripCommissionNote(exp, allTripById) else null
+                        val closedNote = if (isDriverMode) com.example.ui.components.closedTripCommissionNote(exp, allTripById, lang) else null
                         FrotaCard(
                             isHighlightedDriver = exp.isDriverCreated,
                             onClick = { detailExpense = exp },
@@ -404,7 +350,7 @@ fun TripsExpensesScreen(
                                 ) {
                                     Icon(
                                         categoryIcon(exp.category),
-                                        contentDescription = exp.categoryDisplayLabel,
+                                        contentDescription = com.example.ui.components.expenseDisplayLabelForMode(exp, isDriverMode, lang),
                                         tint = color,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -425,7 +371,7 @@ fun TripsExpensesScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        "${com.example.ui.components.expenseDisplayLabelForMode(exp, isDriverMode)} • ${truck?.name ?: com.example.ui.i18n.tr("Caminhão", "Truck", "Camión")} • ${formatDate(exp.dateMillis)}",
+                                        "${com.example.ui.components.expenseDisplayLabelForMode(exp, isDriverMode, lang)} • ${truck?.name ?: com.example.ui.i18n.tr("Caminhão", "Truck", "Camión")} • ${formatDate(exp.dateMillis)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -463,7 +409,7 @@ fun TripsExpensesScreen(
                                     if (exp.category == ExpenseCategory.COMBUSTIVEL && fuelEntries.isNotEmpty()) {
                                         fuelEntries.forEach { entry ->
                                             val entryLine = buildList {
-                                                add(entry.fuelType.ifBlank { "Combustível" })
+                                                add(entry.fuelType.ifBlank { com.example.ui.i18n.tr("Combustível", "Fuel", "Combustible") })
                                                 if (entry.liters > 0.0) add("${"%.2f".format(entry.liters).replace(".", ",")} L")
                                                 if (entry.pricePerLiter > 0.0) add("R$ ${"%.3f".format(entry.pricePerLiter).replace(".", ",")}/L")
                                                 add(formatCurrency(entry.totalValue))
@@ -506,12 +452,12 @@ fun TripsExpensesScreen(
                                         ) {
                                             Icon(
                                                 Icons.AutoMirrored.Rounded.Undo,
-                                                contentDescription = "Voltar para lembrete",
+                                                contentDescription = com.example.ui.i18n.tr("Voltar para lembrete", "Back to reminder", "Volver a recordatorio"),
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(Modifier.width(4.dp))
                                             Text(
-                                                "Voltar p/ lembrete",
+                                                com.example.ui.i18n.tr("Voltar p/ lembrete", "Back to reminder", "Volver a aviso"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -530,7 +476,7 @@ fun TripsExpensesScreen(
                                             IconButton(onClick = { onEditExpense(exp) }) {
                                                 Icon(
                                                     Icons.Rounded.Edit,
-                                                    contentDescription = "Editar despesa",
+                                                    contentDescription = com.example.ui.i18n.tr("Editar despesa", "Edit expense", "Editar gasto"),
                                                     modifier = Modifier.size(18.dp),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -542,7 +488,7 @@ fun TripsExpensesScreen(
                                                 ) {
                                                     Icon(
                                                         Icons.Rounded.DeleteOutline,
-                                                        contentDescription = "Excluir despesa",
+                                                        contentDescription = com.example.ui.i18n.tr("Excluir despesa", "Delete expense", "Eliminar gasto"),
                                                         modifier = Modifier.size(20.dp),
                                                         tint = MaterialTheme.colorScheme.error
                                                     )
@@ -563,7 +509,7 @@ fun TripsExpensesScreen(
     if (showCategoryPicker) {
         AlertDialog(
             onDismissRequest = { showCategoryPicker = false },
-            title = { Text("Categorias de despesa") },
+            title = { Text(com.example.ui.i18n.tr("Categorias de despesa", "Expense categories", "Categorías de gastos")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -572,7 +518,7 @@ fun TripsExpensesScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     CategoryPickerRow(
-                        label = "Todas as categorias",
+                        label = com.example.ui.i18n.tr("Todas as categorias", "All categories", "Todas las categorías"),
                         icon = Icons.Rounded.Label,
                         tint = MaterialTheme.colorScheme.primary,
                         selected = expenseCategoryFilter == null && customCategoryFilter == null,
@@ -593,7 +539,7 @@ fun TripsExpensesScreen(
                         }
                         .forEach { cat ->
                             CategoryPickerRow(
-                                label = com.example.ui.components.expenseCategoryLabelForMode(cat, isDriverMode),
+                                label = com.example.ui.components.expenseCategoryLabelForMode(cat, isDriverMode, lang),
                                 icon = categoryIcon(cat),
                                 tint = categoryColor(cat),
                                 selected = customCategoryFilter == null && expenseCategoryFilter == cat,
@@ -610,7 +556,7 @@ fun TripsExpensesScreen(
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                         Text(
-                            text = "Suas categorias",
+                            text = com.example.ui.i18n.tr("Suas categorias", "Your categories", "Tus categorías"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -644,7 +590,7 @@ fun TripsExpensesScreen(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Gerenciar / Nova categoria")
+                            Text(com.example.ui.i18n.tr("Gerenciar / Nova categoria", "Manage / New category", "Gestionar / Nueva categoría"))
                         }
                     }
                 }
@@ -652,7 +598,7 @@ fun TripsExpensesScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showCategoryPicker = false }) {
-                    Text("Fechar")
+                    Text(com.example.ui.i18n.tr("Fechar", "Close", "Cerrar"))
                 }
             }
         )
@@ -681,77 +627,16 @@ fun TripsExpensesScreen(
     detailExpense?.let { exp ->
         val truck = truckMap[exp.truckId]
         val linkedTrip = exp.tripId?.let { allTripById[it] }
-        val closedNote = if (isDriverMode) com.example.ui.components.closedTripCommissionNote(exp, allTripById) else null
+        val closedNote = if (isDriverMode) com.example.ui.components.closedTripCommissionNote(exp, allTripById, lang) else null
         val canEditDetail = !isDriverMode || exp.isDriverCreated
-        AlertDialog(
-            onDismissRequest = { detailExpense = null },
-            title = { Text(exp.description.ifBlank { com.example.ui.components.expenseDisplayLabelForMode(exp, isDriverMode) }) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = formatCurrency(exp.amount),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = FrotaTheme.extra.loss
-                    )
-                    Text("${com.example.ui.i18n.tr("Categoria", "Category", "Categoría")}: ${com.example.ui.components.expenseDisplayLabelForMode(exp, isDriverMode)}")
-                    Text("${com.example.ui.i18n.tr("Data", "Date", "Fecha")}: ${formatDate(exp.dateMillis)}")
-                    if (truck != null) {
-                        Text("${com.example.ui.i18n.tr("Veículo", "Vehicle", "Vehículo")}: ${truck.name} (${truck.plate})")
-                    }
-                    exp.odometerKm?.takeIf { it > 0L }?.let { km ->
-                        Text("${com.example.ui.i18n.tr("Odômetro", "Odometer", "Odómetro")}: ${formatKm(km)}")
-                    }
-                    if (closedNote != null) {
-                        Text(
-                            text = closedNote,
-                            color = FrotaTheme.extra.info,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    } else if (linkedTrip != null) {
-                        Text("${com.example.ui.i18n.tr("Viagem", "Trip", "Viaje")}: ${linkedTrip.origin} → ${linkedTrip.destination}")
-                    }
-                    if (exp.category == ExpenseCategory.COMBUSTIVEL && exp.fuelEntries.isNotEmpty()) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        exp.fuelEntries.forEach { fe ->
-                            val details = buildList {
-                                add(fe.fuelType.ifBlank { "Combustível" })
-                                if (fe.liters > 0.0) add("${"%.2f".format(fe.liters).replace(".", ",")} L")
-                                if (fe.pricePerLiter > 0.0) add("R$ ${"%.3f".format(fe.pricePerLiter).replace(".", ",")}/L")
-                                add(formatCurrency(fe.totalValue))
-                            }.joinToString(" • ")
-                            Text(details, style = MaterialTheme.typography.bodySmall)
-                        }
-                    } else {
-                        exp.liters?.takeIf { it > 0.0 }?.let { l ->
-                            Text("${com.example.ui.i18n.tr("Litros", "Liters", "Litros")}: ${"%.2f".format(l).replace(".", ",")} L")
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                if (canEditDetail) {
-                    TextButton(
-                        onClick = {
-                            detailExpense = null
-                            onEditExpense(exp)
-                        }
-                    ) {
-                        Text(com.example.ui.i18n.tr("Editar", "Edit", "Editar"))
-                    }
-                } else {
-                    TextButton(onClick = { detailExpense = null }) {
-                        Text(com.example.ui.i18n.tr("Fechar", "Close", "Cerrar"))
-                    }
-                }
-            },
-            dismissButton = {
-                if (canEditDetail) {
-                    TextButton(onClick = { detailExpense = null }) {
-                        Text(com.example.ui.i18n.tr("Fechar", "Close", "Cerrar"))
-                    }
-                }
-            }
+        com.example.ui.components.ExpenseDetailDialog(
+            expense = exp,
+            truck = truck,
+            linkedTrip = linkedTrip,
+            closedNote = closedNote,
+            canEdit = canEditDetail,
+            onDismiss = { detailExpense = null },
+            onEdit = { onEditExpense(exp) }
         )
     }
 }
@@ -810,7 +695,7 @@ private fun CategoryPickerRow(
             if (selected) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
-                    contentDescription = "Selecionada",
+                    contentDescription = com.example.ui.i18n.tr("Selecionada", "Selected", "Seleccionada"),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )

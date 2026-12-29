@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
@@ -75,11 +76,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -556,12 +560,14 @@ fun ProfileSettingsDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    val profileFocus = LocalFocusManager.current
                     OutlinedTextField(
                         value = company,
                         onValueChange = { company = it },
                         label = { Text(tr("Transportadora / Empresa (opcional)", "Carrier / Company (optional)", "Transportista / Empresa (opcional)")) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { profileFocus.clearFocus() }),
                         modifier = Modifier.fillMaxWidth().testTag("profile_company_input")
                     )
                 } else {
@@ -645,7 +651,7 @@ fun ProfileSettingsDialog(
                 } else {
                     if (!isDriverMode) {
                         Text(
-                            text = "Escolha a placa ativa",
+                            text = tr("Escolha a placa ativa", "Choose active plate", "Elige la matrícula activa"),
                             style = MaterialTheme.typography.labelLarge
                         )
                         Row(
@@ -660,7 +666,7 @@ fun ProfileSettingsDialog(
                                     selectedPlate = ""
                                     onSelectPlate(null)
                                 },
-                                label = { Text("Todas (${displayedTrucks.size})") },
+                                label = { Text(tr("Todas (${displayedTrucks.size})", "All (${displayedTrucks.size})", "Todas (${displayedTrucks.size})")) },
                                 modifier = Modifier.testTag("profile_plate_all")
                             )
                             displayedTrucks.forEach { truck ->
@@ -681,7 +687,7 @@ fun ProfileSettingsDialog(
                         text = if (isDriverMode) {
                             tr("Seu veículo destinado", "Your assigned vehicle", "Tu vehículo asignado")
                         } else {
-                            "Caminhões cadastrados (${displayedTrucks.size})"
+                            tr("Caminhões cadastrados (${displayedTrucks.size})", "Registered trucks (${displayedTrucks.size})", "Camiones registrados (${displayedTrucks.size})")
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -741,15 +747,16 @@ fun ProfileSettingsDialog(
                                             PlateTag(plate = truck.plate)
                                             val initKm = truck.initialOdometerKm.takeIf { it > 0L } ?: truck.currentOdometerKm
                                             Text(
-                                                text = "Km inicial: ${formatKm(initKm)}",
+                                                text = "${tr("Km inicial", "Initial km", "Km inicial")}: ${formatKm(initKm)}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
+                                        val commWord = tr("Comissão", "Commission", "Comisión")
                                         val meta = buildList {
                                             if (truck.driverName.isNotBlank()) add(truck.driverName)
                                             if (truck.defaultCommissionPercent > 0.0) {
-                                                add("Comissão ${formatPercentLabel(truck.defaultCommissionPercent)}%")
+                                                add("$commWord ${formatPercentLabel(truck.defaultCommissionPercent)}%")
                                             }
                                         }.joinToString(" • ")
                                         if (meta.isNotBlank()) {
@@ -762,7 +769,7 @@ fun ProfileSettingsDialog(
                                             )
                                         }
                                         Text(
-                                            text = "Cadastrado: ${formatDate(truck.createdAtMillis)} ${formatTimeShort(truck.createdAtMillis)}",
+                                            text = "${tr("Cadastrado", "Registered", "Registrado")}: ${formatDate(truck.createdAtMillis)} ${formatTimeShort(truck.createdAtMillis)}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -776,7 +783,7 @@ fun ProfileSettingsDialog(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Rounded.Share,
-                                                        contentDescription = "Compartilhar ${truck.plate}",
+                                                        contentDescription = "${tr("Compartilhar", "Share", "Compartir")} ${truck.plate}",
                                                         tint = MaterialTheme.colorScheme.primary,
                                                         modifier = Modifier.size(18.dp)
                                                     )
@@ -785,7 +792,7 @@ fun ProfileSettingsDialog(
                                             IconButton(onClick = { onEditTruck(truck) }) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.Edit,
-                                                    contentDescription = "Editar ${truck.plate}",
+                                                    contentDescription = "${tr("Editar", "Edit", "Editar")} ${truck.plate}",
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -793,7 +800,7 @@ fun ProfileSettingsDialog(
                                             IconButton(onClick = { onDeleteTruck(truck) }) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.DeleteOutline,
-                                                    contentDescription = "Excluir ${truck.plate}",
+                                                    contentDescription = "${tr("Excluir", "Delete", "Eliminar")} ${truck.plate}",
                                                     tint = MaterialTheme.colorScheme.error,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -821,12 +828,12 @@ fun ProfileSettingsDialog(
                 },
                 modifier = Modifier.testTag("save_profile_button")
             ) {
-                Text("Salvar")
+                Text(tr("Salvar", "Save", "Guardar"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(tr("Cancelar", "Cancel", "Cancelar"))
             }
         }
     )
@@ -852,9 +859,10 @@ fun TelemetrySettingsDialog(
     val revenuePerKm = if (totalKm > 0L) totalRevenue / totalKm else 0.0
     val costPerKm = if (totalKm > 0L) totalExpenses / totalKm else 0.0
 
+    val noData = tr("Sem dados", "No data", "Sin datos")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Telemetria da Frota") },
+        title = { Text(tr("Telemetria da Frota", "Fleet Telemetry", "Telemetría de la Flota")) },
         text = {
             Column(
                 modifier = Modifier
@@ -876,12 +884,12 @@ fun TelemetrySettingsDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Coleta de indicadores",
+                                tr("Coleta de indicadores", "Metrics collection", "Recopilación de indicadores"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                "Calculados localmente a partir das viagens",
+                                tr("Calculados localmente a partir das viagens", "Calculated locally from trips", "Calculados localmente desde los viajes"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -895,25 +903,29 @@ fun TelemetrySettingsDialog(
                 }
 
                 if (telemetryEnabled) {
-                    TelemetryStatRow("Veículos exibidos", "${scopedTrucks.size}")
-                    TelemetryStatRow("Caminhões em viagem", "$activeTrucksCount")
-                    TelemetryStatRow("Km rodados (concluídas)", formatKm(totalKm))
-                    TelemetryStatRow("Registros de odômetro", "${state.odometerLogs.size}")
+                    TelemetryStatRow(tr("Veículos exibidos", "Vehicles shown", "Vehículos mostrados"), "${scopedTrucks.size}")
+                    TelemetryStatRow(tr("Caminhões em viagem", "Trucks on trip", "Camiones en viaje"), "$activeTrucksCount")
+                    TelemetryStatRow(tr("Km rodados (concluídas)", "Distance (completed)", "Km recorridos (finalizados)"), formatKm(totalKm))
+                    TelemetryStatRow(tr("Registros de odômetro", "Odometer entries", "Registros de odómetro"), "${state.odometerLogs.size}")
                     TelemetryStatRow(
-                        "Consumo médio",
-                        if (avgKmPerLiter > 0.0) "${"%.2f".format(avgKmPerLiter)} km/L" else "Sem dados"
+                        tr("Consumo médio", "Average consumption", "Consumo medio"),
+                        if (avgKmPerLiter > 0.0) "${"%.2f".format(avgKmPerLiter)} km/L" else noData
                     )
                     TelemetryStatRow(
-                        "Receita por km",
-                        if (revenuePerKm > 0.0) "${formatCurrency(revenuePerKm)}/km" else "Sem dados"
+                        tr("Receita por km", "Revenue per km", "Ingreso por km"),
+                        if (revenuePerKm > 0.0) "${formatCurrency(revenuePerKm)}/km" else noData
                     )
                     TelemetryStatRow(
-                        "Custo por km",
-                        if (costPerKm > 0.0) "${formatCurrency(costPerKm)}/km" else "Sem dados"
+                        tr("Custo por km", "Cost per km", "Costo por km"),
+                        if (costPerKm > 0.0) "${formatCurrency(costPerKm)}/km" else noData
                     )
                 } else {
                     Text(
-                        "Telemetria desativada. Ative acima para exibir indicadores de km, consumo e custo.",
+                        tr(
+                            "Telemetria desativada. Ative acima para exibir indicadores de km, consumo e custo.",
+                            "Telemetry disabled. Enable above to show km, consumption and cost metrics.",
+                            "Telemetría desactivada. Activa arriba para mostrar indicadores de km, consumo y costo."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -922,7 +934,7 @@ fun TelemetrySettingsDialog(
         },
         confirmButton = {
             Button(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )
@@ -967,9 +979,12 @@ fun SecuritySettingsDialog(
     var confirmPin by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
+    val secFocus = LocalFocusManager.current
+    val errPinLen = tr("O PIN deve ter exatamente 4 dígitos.", "PIN must be exactly 4 digits.", "El PIN debe tener exactamente 4 dígitos.")
+    val errPinMatch = tr("Os PINs não coincidem.", "PINs do not match.", "Los PIN no coinciden.")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Senha e Biometria") },
+        title = { Text(tr("Senha e Biometria", "PIN & Biometrics", "Contraseña y Biometría")) },
         text = {
             Column(
                 modifier = Modifier
@@ -991,8 +1006,8 @@ fun SecuritySettingsDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Bloqueio por senha (PIN)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                Text("Exigir PIN de 4 dígitos ao abrir", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(tr("Bloqueio por senha (PIN)", "PIN lock", "Bloqueo por PIN"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(tr("Exigir PIN de 4 dígitos ao abrir", "Require 4-digit PIN on open", "Pedir PIN de 4 dígitos al abrir"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = security.pinEnabled,
@@ -1014,10 +1029,10 @@ fun SecuritySettingsDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Desbloqueio biométrico", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(tr("Desbloqueio biométrico", "Biometric unlock", "Desbloqueo biométrico"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    if (biometricAvailable) "Digital ou reconhecimento facial"
-                                    else "Indisponível neste dispositivo",
+                                    if (biometricAvailable) tr("Digital ou reconhecimento facial", "Fingerprint or face unlock", "Huella o reconocimiento facial")
+                                    else tr("Indisponível neste dispositivo", "Unavailable on this device", "No disponible en este equipo"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1038,19 +1053,23 @@ fun SecuritySettingsDialog(
                             onClick = { showPinEditor = !showPinEditor; errorMsg = null },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Alterar PIN")
+                            Text(tr("Alterar PIN", "Change PIN", "Cambiar PIN"))
                         }
                         TextButton(
                             onClick = onClearPin,
                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Remover")
+                            Text(tr("Remover", "Remove", "Eliminar"))
                         }
                     }
                 } else {
                     Text(
-                        "Crie uma senha PIN de 4 dígitos para proteger o acesso ao aplicativo e liberar a opção de biometria.",
+                        tr(
+                            "Crie uma senha PIN de 4 dígitos para proteger o acesso ao aplicativo e liberar a opção de biometria.",
+                            "Create a 4-digit PIN to protect app access and enable biometric unlock.",
+                            "Crea un PIN de 4 dígitos para proteger la app y activar la biometría."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1060,19 +1079,21 @@ fun SecuritySettingsDialog(
                     OutlinedTextField(
                         value = newPin,
                         onValueChange = { newPin = it.filter(Char::isDigit).take(4); errorMsg = null },
-                        label = { Text("Novo PIN (4 dígitos)") },
+                        label = { Text(tr("Novo PIN (4 dígitos)", "New PIN (4 digits)", "Nuevo PIN (4 dígitos)")) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { secFocus.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier.fillMaxWidth().testTag("security_new_pin_input")
                     )
                     OutlinedTextField(
                         value = confirmPin,
                         onValueChange = { confirmPin = it.filter(Char::isDigit).take(4); errorMsg = null },
-                        label = { Text("Confirmar PIN") },
+                        label = { Text(tr("Confirmar PIN", "Confirm PIN", "Confirmar PIN")) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { secFocus.clearFocus() }),
                         modifier = Modifier.fillMaxWidth().testTag("security_confirm_pin_input")
                     )
                     if (errorMsg != null) {
@@ -1081,8 +1102,8 @@ fun SecuritySettingsDialog(
                     Button(
                         onClick = {
                             when {
-                                newPin.length != 4 -> errorMsg = "O PIN deve ter exatamente 4 dígitos."
-                                newPin != confirmPin -> errorMsg = "Os PINs não coincidem."
+                                newPin.length != 4 -> errorMsg = errPinLen
+                                newPin != confirmPin -> errorMsg = errPinMatch
                                 else -> {
                                     onSavePin(newPin)
                                     newPin = ""
@@ -1094,14 +1115,14 @@ fun SecuritySettingsDialog(
                         },
                         modifier = Modifier.fillMaxWidth().height(48.dp).testTag("save_pin_button")
                     ) {
-                        Text(if (security.hasPin) "Atualizar PIN" else "Ativar PIN")
+                        Text(if (security.hasPin) tr("Atualizar PIN", "Update PIN", "Actualizar PIN") else tr("Ativar PIN", "Enable PIN", "Activar PIN"))
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )
@@ -1115,7 +1136,7 @@ fun LanguageSettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Idioma") },
+        title = { Text(tr("Idioma", "Language", "Idioma")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AppLanguage.entries.forEach { lang ->
@@ -1150,7 +1171,7 @@ fun LanguageSettingsDialog(
                             if (selected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selecionado",
+                                    contentDescription = tr("Selecionado", "Selected", "Seleccionado"),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -1163,7 +1184,7 @@ fun LanguageSettingsDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )
@@ -1176,20 +1197,28 @@ fun ExitConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sair do App") },
-        text = { Text("Deseja sair do Acerto de Viagem? Sua sessão será encerrada e será necessário entrar com login e senha novamente ao abrir o aplicativo. Seus dados permanecem salvos.") },
+        title = { Text(tr("Sair do App", "Exit App", "Salir de la App")) },
+        text = {
+            Text(
+                tr(
+                    "Deseja sair do Acerto de Viagem? Sua sessão será encerrada e será necessário entrar com login e senha novamente ao abrir o aplicativo. Seus dados permanecem salvos.",
+                    "Do you want to log out? Your session will end and you will need to sign in again next time. Your data stays saved.",
+                    "¿Deseas salir? Tu sesión se cerrará y deberás iniciar sesión nuevamente. Tus datos permanecen guardados."
+                )
+            )
+        },
         confirmButton = {
             Button(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 onClick = onConfirmExit,
                 modifier = Modifier.testTag("confirm_exit_app_button")
             ) {
-                Text("Sair")
+                Text(tr("Sair", "Log Out", "Salir"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(tr("Cancelar", "Cancel", "Cancelar"))
             }
         }
     )
@@ -1257,7 +1286,7 @@ fun PinLockScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Digite seu PIN para continuar",
+                text = tr("Digite seu PIN para continuar", "Enter your PIN to continue", "Ingresa tu PIN para continuar"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1295,6 +1324,7 @@ fun PinLockScreen(
                 listOf("7", "8", "9"),
                 listOf("BIO", "0", "DEL")
             )
+            val errWrongPin = tr("PIN incorreto. Tente novamente.", "Incorrect PIN. Try again.", "PIN incorrecto. Intenta de nuevo.")
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 rows.forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -1305,7 +1335,7 @@ fun PinLockScreen(
                                         PinPadCircleButton(onClick = ::triggerBiometric) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Fingerprint,
-                                                contentDescription = "Usar biometria",
+                                                contentDescription = tr("Usar biometria", "Use biometrics", "Usar biometría"),
                                                 tint = MaterialTheme.colorScheme.primary
                                             )
                                         }
@@ -1322,7 +1352,7 @@ fun PinLockScreen(
                                     }) {
                                         Icon(
                                             imageVector = Icons.Rounded.Backspace,
-                                            contentDescription = "Apagar dígito"
+                                            contentDescription = tr("Apagar dígito", "Delete digit", "Borrar dígito")
                                         )
                                     }
                                 }
@@ -1335,7 +1365,7 @@ fun PinLockScreen(
                                                 if (onVerifyPin(entered)) {
                                                     onUnlocked()
                                                 } else {
-                                                    errorMsg = "PIN incorreto. Tente novamente."
+                                                    errorMsg = errWrongPin
                                                     entered = ""
                                                 }
                                             }

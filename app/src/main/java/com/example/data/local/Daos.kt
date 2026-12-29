@@ -222,6 +222,9 @@ interface FleetDao {
     @Delete
     suspend fun deleteMaintenancePlan(plan: MaintenancePlanEntity)
 
+    @Query("DELETE FROM maintenance_plans WHERE id = :id")
+    suspend fun deleteMaintenancePlanById(id: Int)
+
     // Maintenance Records
     @Query("SELECT * FROM maintenance_records ORDER BY dateMillis DESC, id DESC")
     fun observeMaintenanceRecords(): Flow<List<MaintenanceRecordEntity>>

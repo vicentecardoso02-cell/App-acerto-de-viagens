@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Route
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -55,6 +54,7 @@ import com.example.ui.components.CompanyLockedCue
 import com.example.ui.components.DriverEntryBadge
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.FrotaCard
+import com.example.ui.components.MaintenanceDetailDialog
 import com.example.ui.components.MaintenanceUrgencyBadge
 import com.example.ui.components.PlateTag
 import com.example.ui.components.SectionHeader
@@ -62,6 +62,9 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.formatCurrency
 import com.example.ui.components.formatDate
 import com.example.ui.components.formatKm
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 import com.example.ui.viewmodel.FleetUiState
 
@@ -82,6 +85,7 @@ fun MaintenanceScreen(
     isDriverMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     val truckMap = remember(state.trucks) { state.trucks.associateBy { it.id } }
     val tripSummaryMap = remember(state.tripSummaries) { state.tripSummaries.associateBy { it.trip.id } }
     var detailRecord by remember { mutableStateOf<MaintenanceRecordEntity?>(null) }
@@ -97,9 +101,9 @@ fun MaintenanceScreen(
         if (state.trucks.isEmpty()) {
             item {
                 EmptyStatePanel(
-                    title = if (isDriverMode) "Aguardando veículo da empresa" else "Nenhum caminhão cadastrado",
-                    description = if (isDriverMode) "Sincronize seu veículo em Configurações para registrar manutenções." else "Cadastre um caminhão para registrar serviços e planos preventivos de manutenção.",
-                    buttonLabel = if (isDriverMode) null else "Cadastrar Caminhão",
+                    title = if (isDriverMode) tr("Aguardando veículo da empresa", "Waiting for company vehicle", "Esperando vehículo de la empresa") else tr("Nenhum caminhão cadastrado", "No trucks registered", "Ningún camión registrado"),
+                    description = if (isDriverMode) tr("Sincronize seu veículo em Configurações para registrar manutenções.", "Sync your vehicle in Settings to log maintenance.", "Sincroniza tu vehículo en Ajustes para registrar mantenimientos.") else tr("Cadastre um caminhão para registrar serviços e planos preventivos de manutenção.", "Register a truck to log services and preventive maintenance plans.", "Registra un camión para registrar servicios y planes preventivos de mantenimiento."),
+                    buttonLabel = if (isDriverMode) null else tr("Cadastrar Caminhão", "Register Truck", "Registrar Camión"),
                     onButtonClick = if (isDriverMode) null else onAddTruck,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
@@ -117,7 +121,7 @@ fun MaintenanceScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Total exibido (${state.maintenanceRecords.size})",
+                            tr("Total exibido (${state.maintenanceRecords.size})", "Displayed total (${state.maintenanceRecords.size})", "Total mostrado (${state.maintenanceRecords.size})"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -143,7 +147,7 @@ fun MaintenanceScreen(
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Plano km", maxLines = 1)
+                                Text(tr("Plano km", "km Plan", "Plan km"), maxLines = 1)
                             }
                         }
                         Button(
@@ -156,7 +160,7 @@ fun MaintenanceScreen(
                         ) {
                             Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Nova Manutenção", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(tr("Nova Manutenção", "New Maintenance", "Nuevo Mantenimiento"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -226,7 +230,7 @@ fun MaintenanceScreen(
                         ) {
                             Icon(
                                 Icons.Rounded.Build,
-                                contentDescription = "Manutenção",
+                                contentDescription = tr("Manutenção", "Maintenance", "Mantenimiento"),
                                 tint = FrotaTheme.extra.warning,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -245,7 +249,7 @@ fun MaintenanceScreen(
                                 }
                                 if (rec.categoryLabel.isNotBlank()) {
                                     StatusBadge(
-                                        text = rec.categoryLabel,
+                                        text = AppLocale.maintenanceCategoryLabel(rec.categoryLabel, lang),
                                         textColor = FrotaTheme.extra.warning,
                                         backgroundColor = FrotaTheme.extra.warningContainer
                                     )
@@ -259,7 +263,7 @@ fun MaintenanceScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                "${truck?.name ?: "Caminhão"} • ${formatKm(rec.odometerKm)} • ${formatDate(rec.dateMillis)}",
+                                "${truck?.name ?: tr("Caminhão", "Truck", "Camión")} • ${formatKm(rec.odometerKm)} • ${formatDate(rec.dateMillis)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -300,12 +304,12 @@ fun MaintenanceScreen(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Rounded.Undo,
-                                        contentDescription = "Voltar para lembrete",
+                                        contentDescription = tr("Voltar para lembrete", "Return to reminder", "Volver a recordatorio"),
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(Modifier.width(4.dp))
                                     Text(
-                                        "Voltar p/ lembrete",
+                                        tr("Voltar p/ lembrete", "Back to reminder", "Volver a record."),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -329,7 +333,7 @@ fun MaintenanceScreen(
                                     ) {
                                         Icon(
                                             Icons.Rounded.Edit,
-                                            contentDescription = "Editar manutenção",
+                                            contentDescription = tr("Editar manutenção", "Edit maintenance", "Editar mantenimiento"),
                                             modifier = Modifier.size(20.dp),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -341,7 +345,7 @@ fun MaintenanceScreen(
                                         ) {
                                             Icon(
                                                 Icons.Rounded.DeleteOutline,
-                                                contentDescription = "Excluir manutenção",
+                                                contentDescription = tr("Excluir manutenção", "Delete maintenance", "Eliminar mantenimiento"),
                                                 modifier = Modifier.size(20.dp),
                                                 tint = MaterialTheme.colorScheme.error
                                             )
@@ -362,8 +366,8 @@ fun MaintenanceScreen(
             item {
                 Spacer(Modifier.height(4.dp))
                 SectionHeader(
-                    title = "Planos Preventivos (${state.maintenanceStatuses.size})",
-                    subtitle = "Monitorados automaticamente pelo odômetro",
+                    title = tr("Planos Preventivos (${state.maintenanceStatuses.size})", "Preventive Plans (${state.maintenanceStatuses.size})", "Planes Preventivos (${state.maintenanceStatuses.size})"),
+                    subtitle = tr("Monitorados automaticamente pelo odômetro", "Automatically tracked by odometer", "Monitoreados automáticamente por odómetro"),
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
@@ -405,7 +409,7 @@ fun MaintenanceScreen(
                                     )
                                     PlateTag(plate = status.truckPlate)
                                     StatusBadge(
-                                        text = "Lembrete ativo",
+                                        text = tr("Lembrete ativo", "Active reminder", "Recordatorio activo"),
                                         textColor = FrotaTheme.extra.info,
                                         backgroundColor = FrotaTheme.extra.infoContainer
                                     )
@@ -429,13 +433,13 @@ fun MaintenanceScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                "Próx.: ${formatKm(status.plan.nextDueKm)}",
+                                "${tr("Próx.", "Next", "Próx.")}: ${formatKm(status.plan.nextDueKm)}",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                if (status.remainingKm <= 0L) "Venceu há ${formatKm(-status.remainingKm)}"
-                                else "Faltam ${formatKm(status.remainingKm)}",
+                                if (status.remainingKm <= 0L) tr("Venceu há ${formatKm(-status.remainingKm)}", "Overdue by ${formatKm(-status.remainingKm)}", "Venció hace ${formatKm(-status.remainingKm)}")
+                                else tr("Faltam ${formatKm(status.remainingKm)}", "${formatKm(status.remainingKm)} remaining", "Faltan ${formatKm(status.remainingKm)}"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = barColor,
                                 fontWeight = FontWeight.Bold
@@ -445,16 +449,16 @@ fun MaintenanceScreen(
                         status.plan.dueDateMillis?.let { dueMillis ->
                             val dateStatus = when {
                                 status.remainingDays == null -> formatDate(dueMillis)
-                                status.remainingDays < 0L -> "Venceu há ${-status.remainingDays} dia(s)"
-                                status.remainingDays == 0L -> "Vence hoje"
-                                else -> "Faltam ${status.remainingDays} dia(s)"
+                                status.remainingDays < 0L -> tr("Venceu há ${-status.remainingDays} dia(s)", "Overdue by ${-status.remainingDays} day(s)", "Venció hace ${-status.remainingDays} día(s)")
+                                status.remainingDays == 0L -> tr("Vence hoje", "Due today", "Vence hoy")
+                                else -> tr("Faltam ${status.remainingDays} dia(s)", "${status.remainingDays} day(s) left", "Faltan ${status.remainingDays} día(s)")
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "Data prevista: ${formatDate(dueMillis)}",
+                                    "${tr("Data prevista", "Target date", "Fecha prevista")}: ${formatDate(dueMillis)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -481,15 +485,15 @@ fun MaintenanceScreen(
                                 ) {
                                     Icon(Icons.Rounded.CheckCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Concluir Revisão")
+                                    Text(tr("Concluir Revisão", "Complete Service", "Completar Revisión"))
                                 }
                                 IconButton(onClick = { onEditPlan(status.plan) }) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "Editar plano")
+                                    Icon(Icons.Rounded.Edit, contentDescription = tr("Editar plano", "Edit plan", "Editar plan"))
                                 }
                                 IconButton(onClick = { onDeletePlan(status.plan) }) {
                                     Icon(
                                         Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Excluir plano",
+                                        contentDescription = tr("Excluir plano", "Delete plan", "Eliminar plan"),
                                         tint = MaterialTheme.colorScheme.error
                                     )
                                 }
@@ -510,74 +514,18 @@ fun MaintenanceScreen(
 
     detailRecord?.let { rec ->
         val truck = truckMap[rec.truckId]
-        val linkedTrip = if (isDriverMode) null else rec.tripId?.let { tripSummaryMap[it] }
-        val canEditDetail = !isDriverMode || rec.isDriverCreated
-        AlertDialog(
-            onDismissRequest = { detailRecord = null },
-            title = { Text(rec.serviceTitle) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (rec.cost > 0.0) {
-                        Text(
-                            text = formatCurrency(rec.cost),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = FrotaTheme.extra.loss
-                        )
-                    }
-                    if (rec.categoryLabel.isNotBlank()) {
-                        Text("${com.example.ui.i18n.tr("Categoria", "Category", "Categoría")}: ${rec.categoryLabel}")
-                    }
-                    Text("${com.example.ui.i18n.tr("Data", "Date", "Fecha")}: ${formatDate(rec.dateMillis)}")
-                    if (truck != null) {
-                        Text("${com.example.ui.i18n.tr("Veículo", "Vehicle", "Vehículo")}: ${truck.name} (${truck.plate})")
-                    }
-                    if (rec.odometerKm > 0L) {
-                        Text("${com.example.ui.i18n.tr("Odômetro", "Odometer", "Odómetro")}: ${formatKm(rec.odometerKm)}")
-                    }
-                    if (rec.workshop.isNotBlank()) {
-                        Text("${com.example.ui.i18n.tr("Oficina", "Workshop", "Taller")}: ${rec.workshop}")
-                    }
-                    if (!isDriverMode && linkedTrip != null) {
-                        Text("${com.example.ui.i18n.tr("Viagem", "Trip", "Viaje")}: ${linkedTrip.trip.origin} → ${linkedTrip.trip.destination}")
-                    }
-                    if (rec.notes.isNotBlank()) {
-                        Text("${com.example.ui.i18n.tr("Observações", "Notes", "Notas")}: ${rec.notes}")
-                    }
-                }
-            },
-            confirmButton = {
-                if (canEditDetail) {
-                    TextButton(
-                        onClick = {
-                            detailRecord = null
-                            onEditRecord(rec)
-                        }
-                    ) {
-                        Text(com.example.ui.i18n.tr("Editar", "Edit", "Editar"))
-                    }
-                } else if (!isDriverMode && linkedTrip != null) {
-                    TextButton(
-                        onClick = {
-                            detailRecord = null
-                            onOpenTripDetail(linkedTrip)
-                        }
-                    ) {
-                        Text(com.example.ui.i18n.tr("Ver viagem", "View trip", "Ver viaje"))
-                    }
-                } else {
-                    TextButton(onClick = { detailRecord = null }) {
-                        Text(com.example.ui.i18n.tr("Fechar", "Close", "Cerrar"))
-                    }
-                }
-            },
-            dismissButton = {
-                if (canEditDetail || (!isDriverMode && linkedTrip != null)) {
-                    TextButton(onClick = { detailRecord = null }) {
-                        Text(com.example.ui.i18n.tr("Fechar", "Close", "Cerrar"))
-                    }
-                }
-            }
+        val linkedTripSummary = if (isDriverMode) null else rec.tripId?.let { tripSummaryMap[it] }
+        MaintenanceDetailDialog(
+            record = rec,
+            truck = truck,
+            linkedTrip = linkedTripSummary?.trip,
+            showTripInfo = !isDriverMode,
+            canEdit = !isDriverMode || rec.isDriverCreated,
+            onDismiss = { detailRecord = null },
+            onEdit = { onEditRecord(rec) },
+            onOpenTrip = if (!isDriverMode && linkedTripSummary != null) {
+                { onOpenTripDetail(linkedTripSummary) }
+            } else null
         )
     }
 }

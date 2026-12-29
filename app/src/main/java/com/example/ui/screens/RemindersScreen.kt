@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -23,6 +24,9 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -94,6 +98,8 @@ fun RemindersScreen(
     isDriverMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
+    val lang = com.example.ui.i18n.LocalAppLanguage.current
     val truckMap = remember(state.trucks) { state.trucks.associateBy { it.id } }
     val activeTrip = remember(state.allTrips, state.selectedTruckId) {
         state.allTrips.firstOrNull { trip ->
@@ -170,9 +176,17 @@ fun RemindersScreen(
         if (state.trucks.isEmpty()) {
             item {
                 EmptyStatePanel(
-                    title = if (isDriverMode) "Aguardando veículo da empresa" else "Nenhum caminhão cadastrado",
-                    description = if (isDriverMode) "Sincronize seu veículo em Configurações para criar lembretes." else "Cadastre um caminhão para criar lembretes por data e quilometragem.",
-                    buttonLabel = if (isDriverMode) null else "Cadastrar Caminhão",
+                    title = if (isDriverMode) {
+                        com.example.ui.i18n.tr("Aguardando veículo da empresa", "Waiting for company vehicle", "Esperando vehículo de la empresa")
+                    } else {
+                        com.example.ui.i18n.tr("Nenhum caminhão cadastrado", "No truck registered", "Ningún camión registrado")
+                    },
+                    description = if (isDriverMode) {
+                        com.example.ui.i18n.tr("Sincronize seu veículo em Configurações para criar lembretes.", "Sync your vehicle in Settings to create reminders.", "Sincroniza tu vehículo en Ajustes para crear recordatorios.")
+                    } else {
+                        com.example.ui.i18n.tr("Cadastre um caminhão para criar lembretes por data e quilometragem.", "Register a truck to create date and odometer reminders.", "Registra un camión para crear recordatorios por fecha y km.")
+                    },
+                    buttonLabel = if (isDriverMode) null else com.example.ui.i18n.tr("Cadastrar Caminhão", "Register Truck", "Registrar Camión"),
                     onButtonClick = if (isDriverMode) null else onAddTruck,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
@@ -186,20 +200,30 @@ fun RemindersScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Lembretes",
+                                com.example.ui.i18n.tr("Lembretes", "Reminders", "Recordatorios"),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                if (pendingReminders.isEmpty()) "Nenhum lembrete pendente"
-                                else "${pendingReminders.size} pendente(s) por data ou km",
+                                if (pendingReminders.isEmpty()) {
+                                    com.example.ui.i18n.tr("Nenhum lembrete pendente", "No pending reminders", "Ningún recordatorio pendiente")
+                                } else {
+                                    com.example.ui.i18n.tr(
+                                        "${pendingReminders.size} pendente(s) por data ou km",
+                                        "${pendingReminders.size} pending by date or km",
+                                        "${pendingReminders.size} pendiente(s) por fecha o km"
+                                    )
+                                },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
                             )
                         }
                         if (!showForm) {
@@ -209,13 +233,19 @@ fun RemindersScreen(
                                     showForm = true
                                 },
                                 shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .height(48.dp)
                                     .testTag("open_add_reminder_btn")
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Novo Lembrete")
+                                Text(
+                                    com.example.ui.i18n.tr("Novo Lembrete", "New Reminder", "Nuevo Recordat."),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Visible
+                                )
                             }
                         }
                     }
@@ -228,12 +258,16 @@ fun RemindersScreen(
                 FrotaCard(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            if (editingReminder == null) "Adicionar Lembrete" else "Editar Lembrete",
+                            if (editingReminder == null) {
+                                com.example.ui.i18n.tr("Adicionar Lembrete", "Add Reminder", "Agregar Recordatorio")
+                            } else {
+                                com.example.ui.i18n.tr("Editar Lembrete", "Edit Reminder", "Editar Recordatorio")
+                            },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
 
-                        val displayTypeLabel = customTypeLabel.trim().ifBlank { selectedType.label }
+                        val displayTypeLabel = customTypeLabel.trim().ifBlank { com.example.ui.i18n.AppLocale.reminderTypeLabel(selectedType, lang) }
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
                             shape = RoundedCornerShape(12.dp),
@@ -257,7 +291,7 @@ fun RemindersScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Tipo de lembrete",
+                                        text = com.example.ui.i18n.tr("Tipo de lembrete", "Reminder type", "Tipo de recordatorio"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -271,22 +305,22 @@ fun RemindersScreen(
                                 }
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowDropDown,
-                                    contentDescription = "Selecionar tipo de lembrete",
+                                    contentDescription = com.example.ui.i18n.tr("Selecionar tipo de lembrete", "Select reminder type", "Seleccionar tipo de recordatorio"),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
 
                         SelectableCatalogField(
-                            label = "O que lembrar?",
+                            label = com.example.ui.i18n.tr("O que lembrar?", "What to remind?", "¿Qué recordar?"),
                             value = title,
                             placeholder = when (selectedType) {
-                                ReminderType.DESPESA -> "Ex: Pagar seguro, pedágio"
-                                ReminderType.MANUTENCAO -> "Ex: Troca de óleo e filtros"
-                                ReminderType.DIARIA -> "Ex: Diária de espera / descarga"
-                                ReminderType.GERAL -> "Ex: Cobrar saldo do frete"
+                                ReminderType.DESPESA -> com.example.ui.i18n.tr("Ex: Pagar seguro, pedágio", "E.g.: Pay insurance, toll", "Ej: Pagar seguro, peaje")
+                                ReminderType.MANUTENCAO -> com.example.ui.i18n.tr("Ex: Troca de óleo e filtros", "E.g.: Oil & filter change", "Ej: Cambio de aceite y filtros")
+                                ReminderType.DIARIA -> com.example.ui.i18n.tr("Ex: Diária de espera / descarga", "E.g.: Waiting / unloading per diem", "Ej: Viático de espera / descarga")
+                                ReminderType.GERAL -> com.example.ui.i18n.tr("Ex: Cobrar saldo do frete", "E.g.: Collect freight balance", "Ej: Cobrar saldo del flete")
                             },
-                            dialogTitle = "O que lembrar?",
+                            dialogTitle = com.example.ui.i18n.tr("O que lembrar?", "What to remind?", "¿Qué recordar?"),
                             options = state.recentReminderTitles,
                             onValueSelected = {
                                 title = it
@@ -302,20 +336,21 @@ fun RemindersScreen(
                         OutlinedTextField(
                             value = amountText,
                             onValueChange = { amountText = it; errorMsg = null },
-                            label = { Text("Valor estimado (R$)") },
+                            label = { Text(com.example.ui.i18n.tr("Valor estimado (R$)", "Estimated amount (R$)", "Valor estimado (R$)")) },
                             placeholder = { Text("0,00") },
                             supportingText = {
                                 Text(
                                     when (selectedType) {
-                                        ReminderType.DESPESA -> "Ao concluir, entra automaticamente como despesa nos cálculos."
-                                        ReminderType.MANUTENCAO -> "Ao concluir, entra automaticamente em manutenção e nos cálculos."
-                                        ReminderType.DIARIA -> "Ao concluir, entra automaticamente como renda nos cálculos."
-                                        ReminderType.GERAL -> "Ao concluir, entra automaticamente como despesa nos cálculos."
+                                        ReminderType.DESPESA -> com.example.ui.i18n.tr("Ao concluir, entra automaticamente como despesa nos cálculos.", "When completed, it is automatically added as an expense.", "Al completar, entra automáticamente como gasto.")
+                                        ReminderType.MANUTENCAO -> com.example.ui.i18n.tr("Ao concluir, entra automaticamente em manutenção e nos cálculos.", "When completed, it is automatically added to maintenance.", "Al completar, entra automáticamente en mantenimiento.")
+                                        ReminderType.DIARIA -> com.example.ui.i18n.tr("Ao concluir, entra automaticamente como renda nos cálculos.", "When completed, it is automatically added as income.", "Al completar, entra automáticamente como ingreso.")
+                                        ReminderType.GERAL -> com.example.ui.i18n.tr("Ao concluir, entra automaticamente como despesa nos cálculos.", "When completed, it is automatically added as an expense.", "Al completar, entra automáticamente como gasto.")
                                     }
                                 )
                             },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("reminder_amount_input")
@@ -328,11 +363,11 @@ fun RemindersScreen(
                             )
                             Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Lembrar por data", style = MaterialTheme.typography.bodyMedium)
+                            Text(com.example.ui.i18n.tr("Lembrar por data", "Remind by date", "Recordar por fecha"), style = MaterialTheme.typography.bodyMedium)
                         }
                         if (useDate) {
                             DateSelectorField(
-                                label = "Data do Lembrete",
+                                label = com.example.ui.i18n.tr("Data do Lembrete", "Reminder Date", "Fecha del Recordatorio"),
                                 dateMillis = targetDateMillis,
                                 onDateSelected = { targetDateMillis = it }
                             )
@@ -345,7 +380,7 @@ fun RemindersScreen(
                             )
                             Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Lembrar por quilometragem (km)", style = MaterialTheme.typography.bodyMedium)
+                            Text(com.example.ui.i18n.tr("Lembrar por quilometragem (km)", "Remind by odometer (km)", "Recordar por kilometraje (km)"), style = MaterialTheme.typography.bodyMedium)
                         }
                         if (useOdometer) {
                             OutlinedTextField(
@@ -354,19 +389,20 @@ fun RemindersScreen(
                                     kmToGoText = it.filter { ch -> ch.isDigit() || ch == '.' }
                                     errorMsg = null
                                 },
-                                label = { Text("Quilometragem a fazer para avisar (km)") },
-                                placeholder = { Text("Ex: 5000") },
+                                label = { Text(com.example.ui.i18n.tr("Quilometragem a fazer para avisar (km)", "Km remaining to alert (km)", "Km a recorrer para avisar (km)")) },
+                                placeholder = { Text(com.example.ui.i18n.tr("Ex: 5000", "E.g.: 5000", "Ej: 5000")) },
                                 supportingText = {
                                     val delta = parseLongInput(kmToGoText)
                                     val baseKm = selectedTruck?.currentOdometerKm ?: 0L
                                     if (delta != null && delta > 0L) {
-                                        Text("Avisará ao atingir ${formatKm(baseKm + delta)}")
+                                        Text(com.example.ui.i18n.tr("Avisará ao atingir ${formatKm(baseKm + delta)}", "Will alert at ${formatKm(baseKm + delta)}", "Avisará al alcanzar ${formatKm(baseKm + delta)}"))
                                     } else {
-                                        Text("Informe quantos km faltam para o aviso.")
+                                        Text(com.example.ui.i18n.tr("Informe quantos km faltam para o aviso.", "Enter how many km until the alert.", "Ingresa cuántos km faltan para el aviso."))
                                     }
                                 },
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("reminder_km_input")
@@ -379,8 +415,10 @@ fun RemindersScreen(
                         OutlinedTextField(
                             value = notes,
                             onValueChange = { notes = it },
-                            label = { Text("Observação (opcional)") },
-                            maxLines = 2,
+                            label = { Text(com.example.ui.i18n.tr("Observação (opcional)", "Notes (optional)", "Notas (opcional)")) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -407,7 +445,7 @@ fun RemindersScreen(
                                         .weight(1f)
                                         .height(48.dp)
                                 ) {
-                                    Text("Cancelar")
+                                    Text(com.example.ui.i18n.tr("Cancelar", "Cancel", "Cancelar"))
                                 }
                             }
                             Button(
@@ -416,12 +454,12 @@ fun RemindersScreen(
                                     val amountVal = if (amountText.isBlank()) 0.0 else parseDecimalInput(amountText)
                                     val currentTruckKm = selectedTruck?.currentOdometerKm ?: 0L
                                     when {
-                                        selectedTruckId == 0 -> errorMsg = "Cadastre um caminhão primeiro."
-                                        title.isBlank() -> errorMsg = "Informe o título do lembrete."
-                                        amountVal == null || amountVal < 0.0 -> errorMsg = "Informe um valor válido."
-                                        !useDate && !useOdometer -> errorMsg = "Escolha lembrar por data, quilometragem ou ambos."
+                                        selectedTruckId == 0 -> errorMsg = com.example.ui.i18n.AppLocale.tr(lang, "Cadastre um caminhão primeiro.", "Register a truck first.", "Registra un camión primero.")
+                                        title.isBlank() -> errorMsg = com.example.ui.i18n.AppLocale.tr(lang, "Informe o título do lembrete.", "Enter the reminder title.", "Ingresa el título del recordatorio.")
+                                        amountVal == null || amountVal < 0.0 -> errorMsg = com.example.ui.i18n.AppLocale.tr(lang, "Informe um valor válido.", "Enter a valid amount.", "Ingresa un valor válido.")
+                                        !useDate && !useOdometer -> errorMsg = com.example.ui.i18n.AppLocale.tr(lang, "Escolha lembrar por data, quilometragem ou ambos.", "Choose date, odometer or both.", "Elige fecha, kilometraje o ambos.")
                                         useOdometer && (kmToGoVal == null || kmToGoVal <= 0L) ->
-                                            errorMsg = "Informe a quilometragem a fazer (maior que zero)."
+                                            errorMsg = com.example.ui.i18n.AppLocale.tr(lang, "Informe a quilometragem a fazer (maior que zero).", "Enter km remaining (greater than zero).", "Ingresa los km a recorrer (mayor que cero).")
                                         else -> {
                                             val current = editingReminder
                                             val computedTargetKm = if (useOdometer && kmToGoVal != null) {
@@ -457,7 +495,16 @@ fun RemindersScreen(
                                     .height(48.dp)
                                     .testTag("save_reminder_button")
                             ) {
-                                Text(if (editingReminder == null) "Salvar Lembrete" else "Salvar Alteração")
+                                Text(
+                                    if (editingReminder == null) {
+                                        com.example.ui.i18n.tr("Salvar Lembrete", "Save Reminder", "Guardar Recordatorio")
+                                    } else {
+                                        com.example.ui.i18n.tr("Salvar Alteração", "Save Changes", "Guardar Cambios")
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -468,9 +515,13 @@ fun RemindersScreen(
         if (pendingReminders.isEmpty() && !showForm) {
             item {
                 EmptyStatePanel(
-                    title = "Nenhum lembrete pendente",
-                    description = "Crie lembretes por data ou quilometragem a fazer. Ao concluir, eles saem daqui e continuam em Despesas ou Manutenção.",
-                    buttonLabel = "Adicionar Lembrete",
+                    title = com.example.ui.i18n.tr("Nenhum lembrete pendente", "No pending reminders", "Ningún recordatorio pendiente"),
+                    description = com.example.ui.i18n.tr(
+                        "Crie lembretes por data ou quilometragem a fazer. Ao concluir, eles saem daqui e continuam em Despesas ou Manutenção.",
+                        "Create reminders by date or km remaining. When completed, they move to Expenses or Maintenance.",
+                        "Crea recordatorios por fecha o km restantes. Al completar, siguen en Gastos o Mantenimiento."
+                    ),
+                    buttonLabel = com.example.ui.i18n.tr("Adicionar Lembrete", "Add Reminder", "Agregar Recordatorio"),
                     onButtonClick = { showForm = true },
                     showIllustration = false,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -481,7 +532,7 @@ fun RemindersScreen(
         if (pendingReminders.isNotEmpty()) {
             item {
                 SectionHeader(
-                    title = "Pendentes (${pendingReminders.size})",
+                    title = com.example.ui.i18n.tr("Pendentes (${pendingReminders.size})", "Pending (${pendingReminders.size})", "Pendientes (${pendingReminders.size})"),
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
@@ -510,7 +561,7 @@ fun RemindersScreen(
         var newTypeError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showTypePicker = false },
-            title = { Text("Tipo de lembrete") },
+            title = { Text(com.example.ui.i18n.tr("Tipo de lembrete", "Reminder type", "Tipo de recordatorio")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -521,10 +572,11 @@ fun RemindersScreen(
                     OutlinedTextField(
                         value = newTypeText,
                         onValueChange = { newTypeText = it; newTypeError = null },
-                        label = { Text("Novo tipo") },
-                        placeholder = { Text("Ex: Seguro, Licenciamento...") },
+                        label = { Text(com.example.ui.i18n.tr("Novo tipo", "New type", "Nuevo tipo")) },
+                        placeholder = { Text(com.example.ui.i18n.tr("Ex: Seguro, Licenciamento...", "E.g.: Insurance, Registration...", "Ej: Seguro, Licencia...")) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         isError = newTypeError != null,
                         supportingText = newTypeError?.let { msg -> { Text(msg) } },
                         modifier = Modifier
@@ -535,7 +587,7 @@ fun RemindersScreen(
                         onClick = {
                             val trimmed = newTypeText.trim()
                             if (trimmed.isBlank()) {
-                                newTypeError = "Informe um nome para cadastrar."
+                                newTypeError = com.example.ui.i18n.AppLocale.tr(lang, "Informe um nome para cadastrar.", "Enter a name to register.", "Ingresa un nombre para registrar.")
                             } else {
                                 val matchesBuiltIn = ReminderType.entries.firstOrNull {
                                     it.label.equals(trimmed, ignoreCase = true) ||
@@ -565,12 +617,12 @@ fun RemindersScreen(
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Cadastrar novo")
+                        Text(com.example.ui.i18n.tr("Cadastrar novo", "Register new", "Registrar nuevo"))
                     }
 
                     HorizontalDivider(color = FrotaTheme.extra.borderSubtle.copy(alpha = 0.6f))
                     Text(
-                        text = "Tipos disponíveis",
+                        text = com.example.ui.i18n.tr("Tipos disponíveis", "Available types", "Tipos disponibles"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -597,14 +649,14 @@ fun RemindersScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = rt.label,
+                                    text = com.example.ui.i18n.AppLocale.reminderTypeLabel(rt, lang),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
                                 if (isSelected) {
                                     Icon(
                                         Icons.Rounded.Check,
-                                        contentDescription = "Selecionado",
+                                        contentDescription = com.example.ui.i18n.tr("Selecionado", "Selected", "Seleccionado"),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -644,7 +696,7 @@ fun RemindersScreen(
                                 if (isSelected) {
                                     Icon(
                                         Icons.Rounded.Check,
-                                        contentDescription = "Selecionado",
+                                        contentDescription = com.example.ui.i18n.tr("Selecionado", "Selected", "Seleccionado"),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -657,7 +709,7 @@ fun RemindersScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showTypePicker = false }) {
-                    Text("Fechar")
+                    Text(com.example.ui.i18n.tr("Fechar", "Close", "Cerrar"))
                 }
             }
         )
@@ -715,23 +767,37 @@ private fun ReminderCardItem(
                     if (reminder.isDriverCreated) {
                         DriverEntryBadge()
                     }
-                    StatusBadge(text = reminder.typeDisplayLabel, textColor = typeFg, backgroundColor = typeBg)
+                    StatusBadge(
+                        text = reminder.customTypeLabel.trim().ifBlank {
+                            com.example.ui.i18n.AppLocale.reminderTypeLabel(reminder.type, com.example.ui.i18n.LocalAppLanguage.current)
+                        },
+                        textColor = typeFg,
+                        backgroundColor = typeBg
+                    )
                     if (reminder.linkedPlanId != null && reminder.customTypeLabel != "Plano Preventivo") {
                         StatusBadge(
-                            text = "Plano Preventivo",
+                            text = com.example.ui.i18n.tr("Plano Preventivo", "Preventive Plan", "Plan Preventivo"),
                             textColor = FrotaTheme.extra.warning,
                             backgroundColor = FrotaTheme.extra.warningContainer
                         )
                     }
                     if (reminder.linkedExpenseId != null || reminder.linkedMaintenanceId != null || reminder.linkedIncomeId != null) {
                         StatusBadge(
-                            text = if (reminder.linkedIncomeId != null) "Renda" else "No cálculo",
+                            text = if (reminder.linkedIncomeId != null) {
+                                com.example.ui.i18n.tr("Renda", "Income", "Ingreso")
+                            } else {
+                                com.example.ui.i18n.tr("No cálculo", "Counted", "En cálculo")
+                            },
                             textColor = FrotaTheme.extra.profit,
                             backgroundColor = FrotaTheme.extra.profitContainer
                         )
                     } else if (alertActive) {
                         StatusBadge(
-                            text = if (kmReached) "KM atingido" else "Vencido",
+                            text = if (kmReached) {
+                                com.example.ui.i18n.tr("KM atingido", "KM reached", "KM alcanzado")
+                            } else {
+                                com.example.ui.i18n.tr("Vencido", "Overdue", "Vencido")
+                            },
                             textColor = MaterialTheme.colorScheme.error,
                             backgroundColor = MaterialTheme.colorScheme.errorContainer
                         )
@@ -750,14 +816,14 @@ private fun ReminderCardItem(
                 val meta = buildList {
                     truck?.let { add("${it.name} (${it.plate})") }
                     if (reminder.amount > 0.0) add(formatCurrency(reminder.amount))
-                    reminder.targetDateMillis?.let { add("Data: ${formatDate(it)}") }
-                    reminder.kmToGo?.takeIf { it > 0L }?.let { add("A fazer: ${formatKm(it)}") }
+                    reminder.targetDateMillis?.let { add("${com.example.ui.i18n.tr("Data", "Date", "Fecha")}: ${formatDate(it)}") }
+                    reminder.kmToGo?.takeIf { it > 0L }?.let { add("${com.example.ui.i18n.tr("A fazer", "To go", "Por recorrer")}: ${formatKm(it)}") }
                     reminder.targetOdometerKm?.let { target ->
                         val remaining = truck?.let { (target - it.currentOdometerKm).coerceAtLeast(0L) }
                         if (remaining != null && remaining > 0L) {
-                            add("Faltam: ${formatKm(remaining)} (alvo ${formatKm(target)})")
+                            add(com.example.ui.i18n.tr("Faltam: ${formatKm(remaining)} (alvo ${formatKm(target)})", "Remaining: ${formatKm(remaining)} (target ${formatKm(target)})", "Faltan: ${formatKm(remaining)} (meta ${formatKm(target)})"))
                         } else {
-                            add("Alvo: ${formatKm(target)}")
+                            add("${com.example.ui.i18n.tr("Alvo", "Target", "Meta")}: ${formatKm(target)}")
                         }
                     }
                 }.joinToString(" • ")
@@ -784,7 +850,7 @@ private fun ReminderCardItem(
                     ) {
                         Icon(
                             Icons.Rounded.Edit,
-                            contentDescription = "Editar lembrete",
+                            contentDescription = com.example.ui.i18n.tr("Editar lembrete", "Edit reminder", "Editar recordatorio"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -795,7 +861,7 @@ private fun ReminderCardItem(
                     ) {
                         Icon(
                             Icons.Rounded.DeleteOutline,
-                            contentDescription = "Excluir lembrete",
+                            contentDescription = com.example.ui.i18n.tr("Excluir lembrete", "Delete reminder", "Eliminar recordatorio"),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(20.dp)
                         )

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.cloud.GoogleCloudSignInButton
 import com.example.data.local.AccountMode
 import com.example.data.local.TruckEntity
+import com.example.ui.i18n.tr
 import com.google.firebase.auth.FirebaseUser
 
 data class ShareTruckAccessPayload(
@@ -63,17 +64,26 @@ fun CloudSyncDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sincronização em Nuvem") },
+        title = { Text(tr("Sincronização em Nuvem", "Cloud Sync", "Sincronización en la Nube")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = when (accountMode) {
-                        AccountMode.COMPANY ->
-                            "Conecte sua conta Google para enviar backup da frota e sincronizar veículos compartilhados com motoristas."
-                        AccountMode.DRIVER ->
-                            "Conecte sua conta Google para atualizar o veículo e os dados enviados pela empresa."
-                        else ->
-                            "Conecte sua conta Google para manter seus dados salvos e sincronizados em qualquer dispositivo."
+                        AccountMode.COMPANY -> tr(
+                            "Conecte sua conta Google para enviar backup da frota e sincronizar veículos compartilhados com motoristas.",
+                            "Connect your Google account to back up the fleet and sync vehicles shared with drivers.",
+                            "Conecta tu cuenta Google para respaldar la flota y sincronizar vehículos con conductores."
+                        )
+                        AccountMode.DRIVER -> tr(
+                            "Conecte sua conta Google para atualizar o veículo e os dados enviados pela empresa.",
+                            "Connect your Google account to update your vehicle and data sent by the company.",
+                            "Conecta tu cuenta Google para actualizar el vehículo y datos enviados por la empresa."
+                        )
+                        else -> tr(
+                            "Conecte sua conta Google para manter seus dados salvos e sincronizados em qualquer dispositivo.",
+                            "Connect your Google account to keep your data backed up and synced across devices.",
+                            "Conecta tu cuenta Google para mantener tus datos guardados y sincronizados."
+                        )
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -90,7 +100,7 @@ fun CloudSyncDialog(
 
                 if (lastCloudSyncMillis > 0L) {
                     Text(
-                        text = "Última sincronização: ${formatDate(lastCloudSyncMillis)} ${formatTimeShort(lastCloudSyncMillis)}",
+                        text = "${tr("Última sincronização", "Last sync", "Última sincronización")}: ${formatDate(lastCloudSyncMillis)} ${formatTimeShort(lastCloudSyncMillis)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
@@ -131,7 +141,7 @@ fun CloudSyncDialog(
                             Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                         Spacer(Modifier.width(8.dp))
-                        Text("Enviar Backup para Nuvem")
+                        Text(tr("Enviar Backup para Nuvem", "Upload Backup to Cloud", "Subir Copia a la Nube"))
                     }
 
                     OutlinedButton(
@@ -145,7 +155,7 @@ fun CloudSyncDialog(
                     ) {
                         Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Restaurar Backup da Nuvem")
+                        Text(tr("Restaurar Backup da Nuvem", "Restore Backup from Cloud", "Restaurar desde la Nube"))
                     }
 
                     if (accountMode == AccountMode.COMPANY || accountMode == AccountMode.DRIVER) {
@@ -161,8 +171,11 @@ fun CloudSyncDialog(
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                if (accountMode == AccountMode.COMPANY) "Publicar Veículos Compartilhados"
-                                else "Sincronizar Veículo da Empresa"
+                                if (accountMode == AccountMode.COMPANY) {
+                                    tr("Publicar Veículos Compartilhados", "Publish Shared Vehicles", "Publicar Vehículos Compartidos")
+                                } else {
+                                    tr("Sincronizar Veículo da Empresa", "Sync Company Vehicle", "Sincronizar Vehículo de la Empresa")
+                                }
                             )
                         }
                     }
@@ -174,14 +187,14 @@ fun CloudSyncDialog(
                     ) {
                         Icon(Icons.Rounded.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Desconectar Google")
+                        Text(tr("Desconectar Google", "Disconnect Google", "Desconectar Google"))
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )
@@ -198,18 +211,22 @@ fun BackupRestoreDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Backup e Restauração") },
+        title = { Text(tr("Backup e Restauração", "Backup & Restore", "Copia y Restauración")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Salve uma cópia completa dos caminhões, viagens, despesas, manutenções, pneus e lembretes em arquivo JSON no seu aparelho ou no Google Drive.",
+                    text = tr(
+                        "Salve uma cópia completa dos caminhões, viagens, despesas, manutenções, pneus e lembretes em arquivo JSON no seu aparelho ou no Google Drive.",
+                        "Save a full copy of trucks, trips, expenses, maintenance, tires, and reminders as a JSON file on your device or Google Drive.",
+                        "Guarda una copia completa de camiones, viajes, gastos, mantenimientos, neumáticos y recordatorios en JSON."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 if (lastLocalBackupMillis > 0L) {
                     Text(
-                        text = "Último backup em arquivo: ${formatDate(lastLocalBackupMillis)} ${formatTimeShort(lastLocalBackupMillis)}",
+                        text = "${tr("Último backup em arquivo", "Last file backup", "Última copia en archivo")}: ${formatDate(lastLocalBackupMillis)} ${formatTimeShort(lastLocalBackupMillis)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
@@ -226,7 +243,7 @@ fun BackupRestoreDialog(
                 ) {
                     Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Fazer Backup (Exportar JSON)")
+                    Text(tr("Fazer Backup (Exportar JSON)", "Create Backup (Export JSON)", "Hacer Copia (Exportar JSON)"))
                 }
 
                 OutlinedButton(
@@ -239,7 +256,7 @@ fun BackupRestoreDialog(
                 ) {
                     Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Restaurar Backup (Importar JSON)")
+                    Text(tr("Restaurar Backup (Importar JSON)", "Restore Backup (Import JSON)", "Restaurar Copia (Importar JSON)"))
                 }
 
                 HorizontalDivider()
@@ -253,15 +270,18 @@ fun BackupRestoreDialog(
                         .testTag("backup_open_cloud_sync_button")
                 ) {
                     Text(
-                        if (lastCloudSyncMillis > 0L) "Sincronizar na Nuvem (atualizado)"
-                        else "Abrir Sincronização em Nuvem"
+                        if (lastCloudSyncMillis > 0L) {
+                            tr("Sincronizar na Nuvem (atualizado)", "Sync in Cloud (up to date)", "Sincronizar en la Nube (al día)")
+                        } else {
+                            tr("Abrir Sincronização em Nuvem", "Open Cloud Sync", "Abrir Sincronización en la Nube")
+                        }
                     )
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )
@@ -276,7 +296,7 @@ fun ShareTruckAccessDialog(
     val truck = payload.truck
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Compartilhar Acesso do Veículo") },
+        title = { Text(tr("Compartilhar Acesso do Veículo", "Share Vehicle Access", "Compartir Acceso del Vehículo")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
@@ -297,21 +317,25 @@ fun ShareTruckAccessDialog(
                         }
                         if (truck.driverLogin.isNotBlank()) {
                             Text(
-                                text = "Login do Motorista: ${truck.driverLogin}",
+                                text = "${tr("Login do Motorista", "Driver Login", "Usuario del Conductor")}: ${truck.driverLogin}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                         if (!payload.plainPassword.isNullOrBlank()) {
                             Text(
-                                text = "Senha: ${payload.plainPassword}",
+                                text = "${tr("Senha", "Password", "Contraseña")}: ${payload.plainPassword}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         } else if (truck.driverLogin.isNotBlank()) {
                             Text(
-                                text = "Senha: definida no cadastro do veículo (edite para gerar nova senha se necessário).",
+                                text = tr(
+                                    "Senha: definida no cadastro do veículo (edite para gerar nova senha se necessário).",
+                                    "Password: set in vehicle profile (edit to generate a new one if needed).",
+                                    "Contraseña: definida en el vehículo (edita para generar otra si es necesario)."
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -320,7 +344,11 @@ fun ShareTruckAccessDialog(
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Envie este acesso ao motorista pelo WhatsApp ou outro aplicativo. No aparelho do motorista, basta entrar como Motorista usando esse login e senha para receber o veículo via nuvem.",
+                    text = tr(
+                        "Envie este acesso ao motorista pelo WhatsApp ou outro aplicativo. No aparelho do motorista, basta entrar como Motorista usando esse login e senha para receber o veículo via nuvem.",
+                        "Send this access to the driver via WhatsApp or another app. On the driver's device, sign in as Driver using this login and password to receive the vehicle via cloud.",
+                        "Envía este acceso al conductor por WhatsApp u otra app. En su equipo, ingresa como Conductor con este usuario y contraseña."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -333,12 +361,12 @@ fun ShareTruckAccessDialog(
             ) {
                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Compartilhar")
+                Text(tr("Compartilhar", "Share", "Compartir"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(tr("Fechar", "Close", "Cerrar"))
             }
         }
     )

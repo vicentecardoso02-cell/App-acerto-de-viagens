@@ -64,6 +64,9 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.formatCurrency
 import com.example.ui.components.formatDate
 import com.example.ui.components.formatKm
+import com.example.ui.i18n.AppLocale
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.tr
 import com.example.ui.theme.FrotaTheme
 import com.example.ui.viewmodel.FleetUiState
 
@@ -86,6 +89,7 @@ fun FleetMaintenanceScreen(
 ) {
     var selectedSegment by remember(initialSegment) { mutableIntStateOf(initialSegment) }
     val truckMap = remember(state.trucks) { state.trucks.associateBy { it.id } }
+    val lang = LocalAppLanguage.current
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -95,9 +99,13 @@ fun FleetMaintenanceScreen(
         if (state.trucks.isEmpty()) {
             item {
                 EmptyStatePanel(
-                    title = "Nenhum caminhão cadastrado",
-                    description = "Adicione os veículos da sua frota para acompanhar odômetro e desempenho.",
-                    buttonLabel = "Cadastrar Caminhão",
+                    title = tr("Nenhum caminhão cadastrado", "No trucks registered", "Ningún camión registrado"),
+                    description = tr(
+                        "Adicione os veículos da sua frota para acompanhar odômetro e desempenho.",
+                        "Add your fleet vehicles to track odometer and performance.",
+                        "Agrega los vehículos de tu flota para seguir odómetro y rendimiento."
+                    ),
+                    buttonLabel = tr("Cadastrar Caminhão", "Register Truck", "Registrar Camión"),
                     onButtonClick = onAddTruck,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
@@ -114,12 +122,12 @@ fun FleetMaintenanceScreen(
                 ) {
                     Column {
                         Text(
-                            "Caminhões (${state.trucks.size})",
+                            tr("Caminhões (${state.trucks.size})", "Trucks (${state.trucks.size})", "Camiones (${state.trucks.size})"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Veículos cadastrados na frota",
+                            tr("Veículos cadastrados na frota", "Registered fleet vehicles", "Vehículos registrados en la flota"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -133,7 +141,7 @@ fun FleetMaintenanceScreen(
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Novo")
+                        Text(tr("Novo", "New", "Nuevo"))
                     }
                 }
             }
@@ -192,7 +200,7 @@ fun FleetMaintenanceScreen(
                                     )
                                 }
                             }
-                            StatusBadge(text = truck.status.label, textColor = statusFg, backgroundColor = statusBg)
+                            StatusBadge(text = AppLocale.truckStatusLabel(truck.status, lang), textColor = statusFg, backgroundColor = statusBg)
                         }
 
                         // Odometer Display Strip
@@ -210,7 +218,7 @@ fun FleetMaintenanceScreen(
                             ) {
                                 Column {
                                     Text(
-                                        "ODÔMETRO ATUAL",
+                                        tr("ODÔMETRO ATUAL", "CURRENT ODOMETER", "ODÓMETRO ACTUAL"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -223,20 +231,20 @@ fun FleetMaintenanceScreen(
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        "Meta: ${"%.1f".format(truck.targetKmPerLiter)} km/L",
+                                        "${tr("Meta", "Target", "Meta")}: ${"%.1f".format(truck.targetKmPerLiter)} km/L",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     if (urgentCount > 0) {
                                         Text(
-                                            "$urgentCount alerta(s) de revisão",
+                                            tr("$urgentCount alerta(s) de revisão", "$urgentCount service alert(s)", "$urgentCount alerta(s) de revisión"),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = FrotaTheme.extra.loss,
                                             fontWeight = FontWeight.Bold
                                         )
                                     } else {
                                         Text(
-                                            "Revisões em dia",
+                                            tr("Revisões em dia", "Maintenance up to date", "Revisiones al día"),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = FrotaTheme.extra.profit,
                                             fontWeight = FontWeight.Bold
@@ -252,13 +260,13 @@ fun FleetMaintenanceScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "Lucro acumulado: ${formatCurrency(perf.netProfit)}",
+                                    "${tr("Lucro acumulado", "Accumulated profit", "Ganancia acumulada")}: ${formatCurrency(perf.netProfit)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (perf.netProfit >= 0) FrotaTheme.extra.profit else FrotaTheme.extra.loss,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    "${perf.tripCount} viagens concluídas",
+                                    tr("${perf.tripCount} viagens concluídas", "${perf.tripCount} completed trips", "${perf.tripCount} viajes finalizados"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -271,12 +279,12 @@ fun FleetMaintenanceScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(onClick = { onEditTruck(truck) }) {
-                                Icon(Icons.Rounded.Edit, contentDescription = "Editar caminhão")
+                                Icon(Icons.Rounded.Edit, contentDescription = tr("Editar caminhão", "Edit truck", "Editar camión"))
                             }
                             IconButton(onClick = { onDeleteTruck(truck) }) {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Excluir caminhão",
+                                    contentDescription = tr("Excluir caminhão", "Delete truck", "Eliminar camión"),
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
