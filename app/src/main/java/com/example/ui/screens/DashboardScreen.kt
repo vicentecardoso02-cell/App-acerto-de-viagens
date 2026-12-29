@@ -135,6 +135,7 @@ fun DashboardScreen(
     onEditExtraPayment: (TripFreightEntity) -> Unit,
     onToggleExtraDirection: (TripFreightEntity) -> Unit,
     onCloseTrip: (TripFinancialSummary) -> Unit,
+    onDeleteTrip: (TripFinancialSummary) -> Unit = {},
     onOpenReminders: () -> Unit = {},
     isDriverMode: Boolean = false,
     modifier: Modifier = Modifier
@@ -724,6 +725,7 @@ fun DashboardScreen(
                             expandedTripId = if (isExpanded) null else ts.trip.id
                         },
                         onCloseTrip = { onCloseTrip(ts) },
+                        onDeleteTrip = { onDeleteTrip(ts) },
                         showCloseButton = !isDriverMode
                     )
 
@@ -1673,6 +1675,7 @@ private fun ActiveTripHeroCard(
     isExpanded: Boolean,
     onToggleExpand: () -> Unit,
     onCloseTrip: () -> Unit,
+    onDeleteTrip: () -> Unit = {},
     showCloseButton: Boolean = true
 ) {
     val trip = summary.trip
@@ -1898,28 +1901,62 @@ private fun ActiveTripHeroCard(
             }
 
             if (showCloseButton) {
-                Button(
-                    onClick = onCloseTrip,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF10B981),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("active_trip_close_button_${trip.id}")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = com.example.ui.i18n.tr("Fechar Viagem", "Close Trip", "Cerrar Viaje"),
-                        fontWeight = FontWeight.Bold
-                    )
+                    Button(
+                        onClick = onCloseTrip,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF10B981),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("active_trip_close_button_${trip.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = com.example.ui.i18n.tr("Fechar Viagem", "Close Trip", "Cerrar Viaje"),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (isExpanded) {
+                        OutlinedButton(
+                            onClick = onDeleteTrip,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, Color(0xFFF87171)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color(0xFFEF4444).copy(alpha = 0.16f),
+                                contentColor = Color(0xFFFECACA)
+                            ),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("active_trip_delete_button_${trip.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = tr("Excluir viagem", "Delete trip", "Eliminar viaje"),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = tr("Excluir", "Delete", "Eliminar"),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

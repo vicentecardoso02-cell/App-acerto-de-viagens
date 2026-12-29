@@ -1453,6 +1453,11 @@ private fun FrotaCargaAppRoot(
                                         activeSheet = ActiveSheet.CompleteTripForm(summary = ts)
                                     }
                                 },
+                                onDeleteTrip = { ts ->
+                                    if (!blockIfDriver("excluir viagens")) {
+                                        deleteConfirmation = DeleteConfirmation.Trip(ts.trip)
+                                    }
+                                },
                                 onOpenReminders = {
                                     currentTab = AppDestination.LEMBRETES
                                 },
